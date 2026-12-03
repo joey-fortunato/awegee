@@ -32,7 +32,18 @@ class Edition
     /** @return array<string, mixed>|null */
     public function template(string $key): ?array
     {
-        return $this->templates()->get($key) ?? config('editorial.templates.'.$key);
+        $template = $this->templates()->get($key) ?? config('editorial.templates.'.$key);
+        if ($template !== null && str_ends_with($key, ':@article')) {
+            $example = $this->templates()->get(substr($key, 0, 2).':artigo/arte-e-cultura');
+            foreach ($example['blocks'] ?? [] as $block) {
+                if (str_contains($block['markup'], 'data-article-gallery')) {
+                    $template['blocks'][] = [...$block, 'key' => 'gallery', 'optional' => true];
+                    break;
+                }
+            }
+        }
+
+        return $template;
     }
 
     /**
@@ -49,7 +60,7 @@ class Edition
                 'type' => $block['key'],
                 'visible' => true,
                 'fields' => array_map(fn (array $field): string => $field['value'], $block['fields']),
-            ], $template['blocks']),
+            ], array_values(array_filter($template['blocks'], fn (array $block): bool => ! ($block['optional'] ?? false)))),
         ];
     }
 
@@ -68,12 +79,17 @@ class Edition
             }
 
             $definition = $definitions[$block['type']];
+            $source = $definition['markup'];
+            if (! is_string($source)) {
+                continue;
+            }
+
             $markup = preg_replace_callback('/__AWEGEE_FIELD_(f\d+)__/', function (array $match) use ($block, $definition): string {
                 $field = $definition['fields'][$match[1]];
                 $value = e($block['fields'][$match[1]] ?? $field['value']);
 
                 return ($field['multiline'] ?? false) ? nl2br($value) : $value;
-            }, $definition['markup']);
+            }, $source);
             $markup = str_replace('__AWEGEE_CSRF__', e(csrf_token()), $markup ?? '');
 
             if ($definition['key'] === 'global-2' || $definition['key'] === 'global-3') {
@@ -105,6 +121,17 @@ class Edition
     public function published(string $route): ?EditorialEntry
     {
         return EditorialEntry::query()->where('route', $route)->whereNotNull('published_at')->first();
+    }
+
+    /**
+     * @param  array<string, mixed>  $content
+     * @return Collection<int, mixed>
+     */
+    public function visibleBlocks(array $content): Collection
+    {
+        $blocks = $content['blocks'] ?? [];
+
+        return collect(is_array($blocks) ? array_values($blocks) : [])->where('visible', true);
     }
 
     /** @param list<array{label: string, url: string, area: string}> $items */

@@ -92,7 +92,7 @@ class Workflow
         }
 
         if (str_ends_with($entry->template, ':@'.$entry->kind) && in_array($entry->kind, ['article', 'issue'], true)) {
-            $blocks = collect($entry->draft['blocks'])->where('visible', true);
+            $blocks = $this->edition->visibleBlocks($entry->draft);
             $title = $blocks->firstWhere('type', 'heading')['fields']['f1'] ?? '';
             $body = $blocks->where('type', 'body')->pluck('fields.f2')->implode(' ');
             if (trim($title) === '' || trim($body) === '') {

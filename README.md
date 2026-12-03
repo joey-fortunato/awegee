@@ -13,11 +13,11 @@ A cópia local de revisão contém as fotografias da referência em `public/aweg
 
 Crie a conta através de `/register` e conclua a verificação de email. Em ambiente local, o mailer `log` escreve a ligação de verificação em `storage/logs/laravel.log`. Atribua a função à conta existente com `php artisan awegee:grant editora@example.test publisher`. O exemplo usa um endereço fictício.
 
-| Função | Rascunho e pré-visualização | Publicação | Contactos |
-| --- | --- | --- | --- |
-| `editor` | Sim | | |
-| `publisher` | Sim | Sim | |
-| `admin` | Sim | Sim | Sim |
+| Função      | Rascunho e pré-visualização | Publicação | Contactos |
+| ----------- | --------------------------- | ---------- | --------- |
+| `editor`    | Sim                         |            |           |
+| `publisher` | Sim                         | Sim        |           |
+| `admin`     | Sim                         | Sim        | Sim       |
 
 O comando aceita `none` para revogar acesso editorial. O registo de uma conta não concede uma função.
 

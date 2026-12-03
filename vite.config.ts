@@ -58,6 +58,8 @@ export default defineConfig({
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
+            'public/awegee/**',
+            'resources/editorial/edition.json',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

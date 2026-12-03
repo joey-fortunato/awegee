@@ -16,7 +16,14 @@ Artisan::command('awegee:grant {email} {role}', function (): int {
         return 1;
     }
 
-    $user = User::query()->where('email', mb_strtolower((string) $this->argument('email')))->first();
+    $email = $this->argument('email');
+    if (! is_string($email)) {
+        $this->error('Introduza o email da conta.');
+
+        return 1;
+    }
+
+    $user = User::query()->where('email', mb_strtolower($email))->first();
     if (! $user) {
         $this->error('A conta ainda não existe.');
 

@@ -88,9 +88,11 @@ class PublicSite
 
         $markup = $this->edition->blocks($template, $content);
         if (str_contains($markup, '__AWEGEE_ARTICLE_META__')) {
-            $date = ($entry->published_at ?? now())->locale($entry->language)->translatedFormat($entry->language === 'en' ? 'j F Y' : 'j \\d\\e F \\d\\e Y');
+            $date = ($entry->published_at ?? now())->copy();
+            $date->locale($entry->language);
+            $dateLabel = $date->translatedFormat($entry->language === 'en' ? 'j F Y' : 'j \\d\\e F \\d\\e Y');
             $minutes = $entry->kind === 'article' ? $this->readingTime($content, $entry->language) : '';
-            $markup = str_replace('__AWEGEE_ARTICLE_META__', e('· '.$date.($minutes === '' ? '' : ' · '.$minutes)), $markup);
+            $markup = str_replace('__AWEGEE_ARTICLE_META__', e('· '.$dateLabel.($minutes === '' ? '' : ' · '.$minutes)), $markup);
         }
 
         return response()->view('editorial.public', [
@@ -124,7 +126,7 @@ class PublicSite
     private function summary(EditorialEntry $entry): array
     {
         $template = $this->edition->template($entry->template);
-        $blocks = collect($entry->published['blocks'] ?? [])->where('visible', true);
+        $blocks = $this->edition->visibleBlocks($entry->published ?? []);
         $heading = $blocks->firstWhere('type', 'heading')['fields'] ?? [];
         $cover = $blocks->firstWhere('type', 'cover')['fields'] ?? [];
         $category = $heading['f4'] ?? $template['category'] ?? '';
@@ -147,7 +149,7 @@ class PublicSite
     /** @param array<string, mixed> $content */
     private function readingTime(array $content, string $language): string
     {
-        $body = collect($content['blocks'] ?? [])->where('visible', true)->where('type', 'body')->pluck('fields.f2')->implode(' ');
+        $body = $this->edition->visibleBlocks($content)->where('type', 'body')->pluck('fields.f2')->implode(' ');
         $minutes = max(1, (int) ceil(Str::wordCount($body) / 200));
 
         return $minutes.($language === 'en' ? ' min read' : ' min de leitura');

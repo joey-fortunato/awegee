@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Editorial\Edition;
 use App\Models\EditorialEntry;
 use App\Models\NewsletterSubscriber;
 use App\Models\User;
@@ -65,9 +66,22 @@ class EditorialCmsTest extends TestCase
             $this->get($listing)->assertDontSee($title);
             $draft = [...$entry->draft, 'revision' => $entry->draft_revision];
             $draft['blocks'][2]['fields']['f2'] = 'Conteúdo de verificação da publicação.';
+            if ($kind === 'article') {
+                $template = app(Edition::class)->template($entry->template);
+                $gallery = collect($template['blocks'])->firstWhere('key', 'gallery');
+                $draft['blocks'][] = [
+                    'id' => 'gallery',
+                    'type' => 'gallery',
+                    'visible' => true,
+                    'fields' => array_map(fn (array $field): string => $field['value'], $gallery['fields']),
+                ];
+            }
             $this->patch(route('cms.update', $entry), $draft)->assertRedirect();
             $this->post(route('cms.publish', $entry), ['revision' => $entry->fresh()->draft_revision])->assertRedirect();
             $this->get('/'.$entry->route)->assertOk()->assertSee($title);
+            if ($kind === 'article') {
+                $this->get('/'.$entry->route)->assertSee('data-gallery-dialog', false);
+            }
             $this->get($listing)->assertSee($title);
         }
         $this->get('/categoria/cultura')->assertSee('Título de teste article');
