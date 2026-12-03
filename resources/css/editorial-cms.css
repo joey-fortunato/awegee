@@ -1,0 +1,240 @@
+@font-face {
+    font-family: Manrope;
+    src: url('/awegee/vendor/manrope.woff2') format('woff2');
+    font-weight: 200 800;
+    font-display: swap;
+}
+@font-face {
+    font-family: Newsreader;
+    src: url('/awegee/vendor/newsreader.woff2') format('woff2');
+    font-weight: 200 800;
+    font-display: swap;
+}
+.cms {
+    min-height: 100dvh;
+    background: #fffcfb;
+    color: #191517;
+    font:
+        500 1rem/1.55 Manrope,
+        sans-serif;
+}
+.cms-frame {
+    width: min(100% - 2rem, 75rem);
+    margin-inline: auto;
+}
+.cms-header {
+    background: #fff;
+    border-bottom: 1px solid #e6d8dc;
+}
+.cms-navigation,
+.cms-heading,
+.cms-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem 1.2rem;
+}
+.cms-navigation,
+.cms-heading {
+    justify-content: space-between;
+}
+.cms-navigation {
+    padding-block: 1.1rem;
+}
+.cms-navigation nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.2rem;
+    font-weight: 700;
+    font-size: 0.875rem;
+}
+.cms-brand {
+    width: 7.5rem;
+    height: auto;
+}
+.cms-main {
+    padding-block: 2.75rem 4rem;
+}
+.cms-heading {
+    margin-block: 1.2rem 1.8rem;
+}
+.cms h1,
+.cms h2 {
+    font-family: Newsreader, Georgia, serif;
+    font-weight: 500;
+    line-height: 1;
+}
+.cms h1 {
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    overflow-wrap: anywhere;
+}
+.cms h2 {
+    font-size: 2.15rem;
+    margin: 1.6rem 0 1rem;
+}
+.cms-kicker {
+    color: #79334a;
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 0.45rem;
+}
+.cms-button,
+.cms-control {
+    cursor: pointer;
+    border-radius: 0.2rem;
+    padding: 0.58rem 0.82rem;
+    font-weight: 800;
+    text-decoration: none;
+    font-size: 0.86rem;
+}
+.cms-button {
+    background: #191517;
+    color: white;
+    border: 1px solid transparent;
+}
+.cms-button-light,
+.cms-control {
+    background: white;
+    color: #191517;
+    border: 1px solid #cdbdc2;
+}
+.cms-button-rose {
+    background: #943d59;
+    color: white;
+}
+.cms-button:hover,
+.cms-control:hover {
+    text-decoration: underline;
+}
+.cms button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+.cms a:not(.cms-button):hover {
+    color: #943d59;
+    text-decoration: underline;
+}
+.cms-back {
+    font-weight: 800;
+}
+.cms-panel {
+    margin-block: 0.7rem;
+    border: 1px solid #e6d8dc;
+    background: white;
+}
+.cms-panel summary {
+    cursor: pointer;
+    padding: 0.9rem 1rem;
+    font-weight: 800;
+}
+.cms-panel[open] summary {
+    background: #f8e9ee;
+}
+.cms-panel-body {
+    padding: 1rem;
+}
+.cms-panel-body .cms-actions {
+    margin-bottom: 1rem;
+}
+.cms-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 1rem;
+}
+.cms-filters {
+    grid-template-columns: 2fr 1fr 1fr;
+    margin-block: 1.5rem;
+}
+.cms label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+}
+.cms .cms-checkbox {
+    flex-direction: row;
+    align-items: center;
+}
+.cms input:not([type='checkbox']),
+.cms select,
+.cms textarea {
+    width: 100%;
+    color: inherit;
+    background: white;
+    border: 1px solid #bfadb4;
+    border-radius: 0.18rem;
+    padding: 0.58rem;
+}
+.cms :focus-visible {
+    outline: 2px solid #943d59;
+    outline-offset: 3px;
+}
+.cms .cms-upload {
+    margin-top: 0.35rem;
+    color: #584b51;
+    font-size: 0.75rem;
+}
+.cms .cms-wide {
+    grid-column: 1 / -1;
+}
+.cms-list {
+    padding-left: 0;
+    list-style: none;
+}
+.cms-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem 1.2rem;
+    border-bottom: 1px solid #e6d8dc;
+    padding-block: 0.7rem;
+    overflow-wrap: anywhere;
+}
+.cms-list div {
+    display: grid;
+}
+.cms-list a {
+    font-weight: 800;
+}
+.cms small {
+    color: #685760;
+}
+.cms-status {
+    border-radius: 0.15rem;
+    padding: 0.22rem 0.5rem;
+    color: #582c3c;
+    background: #f6e8ed;
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+.cms-notice {
+    margin-block: 0.5rem;
+    min-height: 1.5em;
+    color: #582c3c;
+}
+.cms .cms-error {
+    color: #a1233b;
+}
+.cms-add {
+    max-width: 24rem;
+    margin-top: 1.25rem;
+}
+@media (max-width: 650px) {
+    .cms-main {
+        padding-top: 1.8rem;
+    }
+    .cms-grid,
+    .cms-filters {
+        grid-template-columns: 1fr;
+    }
+}
+.cms-menu-item {
+    margin-bottom: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid #e6d8dc;
+}
