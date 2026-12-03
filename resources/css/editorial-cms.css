@@ -238,3 +238,88 @@
     padding-bottom: 1rem;
     border-bottom: 1px solid #e6d8dc;
 }
+.cms-auth {
+    --background: #fff;
+    --foreground: #191517;
+    --muted-foreground: #65565d;
+    --border: #e6d8dc;
+    --input: #bfadb4;
+    --ring: #943d59;
+    color-scheme: light;
+}
+.cms-auth-main {
+    width: min(100% - 2rem, 62rem);
+    padding-block: clamp(1.5rem, 9vh, 6rem);
+}
+.cms-auth-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    background: white;
+    border: 1px solid #e6d8dc;
+}
+.cms-auth-intro,
+.cms-auth-form {
+    padding: clamp(1.5rem, 5vw, 3.75rem);
+}
+.cms-auth-intro {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: #f8e9ee;
+}
+.cms-auth-intro h1 {
+    max-width: 9ch;
+}
+.cms-auth-form h2 {
+    margin-top: 0;
+}
+.cms-auth-fields {
+    display: grid;
+    gap: 1rem;
+}
+.cms-auth-fields label {
+    margin-bottom: 0.3rem;
+}
+.cms-auth-fields input[name='password'] {
+    height: auto;
+    padding-right: 2.75rem;
+}
+.cms-auth-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.8rem;
+    font-size: 0.82rem;
+}
+.cms-auth-options input {
+    accent-color: #943d59;
+}
+.cms-auth-options .cms-checkbox {
+    margin: 0;
+}
+.cms-auth-options a,
+.cms-auth-register {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+.cms-auth-submit {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+}
+.cms-auth-register {
+    display: inline-block;
+    margin-top: 1rem;
+    font-size: 0.875rem;
+}
+@media (max-width: 700px) {
+    .cms-auth-panel {
+        grid-template-columns: 1fr;
+    }
+    .cms-auth-intro h1 {
+        max-width: none;
+    }
+}
