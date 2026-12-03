@@ -1,5 +1,16 @@
 import { Head, Link, usePage } from '@inertiajs/react';
+import {
+    ArrowUpRight,
+    Files,
+    Images,
+    LogOut,
+    Menu,
+    UserRound,
+    UsersRound,
+    X,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 
 export default function Shell({
     title,
@@ -12,35 +23,67 @@ export default function Shell({
         auth: { user?: { editorial_role?: string } | null };
     }>();
     const role = props.auth.user?.editorial_role;
+    const [menuOpen, setMenuOpen] = useState(false);
     const links = [
         ...(role
             ? [
-                  { label: 'Conteúdos', href: '/cms' },
-                  { label: 'Biblioteca de imagens', href: '/cms/media' },
+                  { label: 'Conteúdos', href: '/cms', icon: Files },
+                  {
+                      label: 'Biblioteca de imagens',
+                      href: '/cms/media',
+                      icon: Images,
+                  },
                   ...(role === 'admin'
-                      ? [{ label: 'Subscritores', href: '/cms/contactos' }]
+                      ? [
+                            {
+                                label: 'Subscritores',
+                                href: '/cms/contactos',
+                                icon: UsersRound,
+                            },
+                        ]
                       : []),
               ]
             : []),
-        { label: 'Conta', href: '/settings/profile' },
+        { label: 'Conta', href: '/settings/profile', icon: UserRound },
     ];
     return (
-        <div className="cms" lang="pt-PT">
+        <div className="cms cms-workspace" lang="pt-PT">
             <Head title={title + ' · AWEGEE'} />
-            <header className="cms-header">
-                <div className="cms-frame cms-navigation">
+            <aside className="cms-sidebar">
+                <div className="cms-sidebar-top">
                     <Link
                         href={role ? '/cms' : '/settings/profile'}
                         aria-label="AWEGEE CMS"
                     >
                         <img
-                            className="cms-brand"
-                            src="/awegee/media/edition/logo-drive.webp"
+                            className="cms-sidebar-brand"
+                            src="/awegee/media/edition/logo-drive-inverso.webp"
                             alt="AWEGEE"
                         />
                     </Link>
-                    <nav aria-label="Menu do CMS">
-                        {links.map(({ href, label }) => {
+                    <button
+                        type="button"
+                        className="cms-sidebar-toggle"
+                        aria-expanded={menuOpen}
+                        aria-controls="cms-sidebar-links"
+                        aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'}
+                        onClick={() => setMenuOpen(!menuOpen)}
+                    >
+                        {menuOpen ? (
+                            <X aria-hidden="true" />
+                        ) : (
+                            <Menu aria-hidden="true" />
+                        )}
+                    </button>
+                </div>
+                <nav
+                    className="cms-sidebar-nav"
+                    id="cms-sidebar-links"
+                    data-open={menuOpen}
+                    aria-label="Menu do CMS"
+                >
+                    <div className="cms-sidebar-group">
+                        {links.map(({ href, label, icon: Icon }) => {
                             const path = url.split('?')[0];
                             const match =
                                 href === '/cms'
@@ -53,19 +96,27 @@ export default function Shell({
                                 <Link
                                     key={href}
                                     href={href}
+                                    onClick={() => setMenuOpen(false)}
                                     aria-current={match ? 'page' : undefined}
                                 >
+                                    <Icon aria-hidden="true" />
                                     {label}
                                 </Link>
                             );
                         })}
-                        <a href="/">Ver site ↗</a>
+                    </div>
+                    <div className="cms-sidebar-group cms-sidebar-footer">
+                        <a href="/">
+                            <ArrowUpRight aria-hidden="true" />
+                            Ver site
+                        </a>
                         <Link href="/logout" method="post" as="button">
+                            <LogOut aria-hidden="true" />
                             Terminar sessão
                         </Link>
-                    </nav>
-                </div>
-            </header>
+                    </div>
+                </nav>
+            </aside>
             <main className="cms-frame cms-main">{children}</main>
         </div>
     );
