@@ -1,7 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import Shell from './shell';
+import Shell from '@/layouts/cms-layout';
 
 type Entry = {
     id: string;
@@ -20,13 +20,7 @@ const kinds: Record<string, string> = {
     page: 'Páginas',
 };
 
-export default function Index({
-    entries,
-    manageContacts,
-}: {
-    entries: Entry[];
-    manageContacts: boolean;
-}) {
+export default function Index({ entries }: { entries: Entry[] }) {
     const [query, setQuery] = useState('');
     const [kind, setKind] = useState('');
     const [language, setLanguage] = useState('');
@@ -57,17 +51,9 @@ export default function Index({
                     <p className="cms-kicker">Gestão editorial</p>
                     <h1>Conteúdos</h1>
                 </div>
-                {manageContacts && (
-                    <Link
-                        className="cms-button cms-button-light"
-                        href="/cms/contactos"
-                    >
-                        Contactos da newsletter
-                    </Link>
-                )}
             </div>
             <details className="cms-panel">
-                <summary>Criar artigo ou edição da newsletter</summary>
+                <summary>Criar conteúdo</summary>
                 <form className="cms-grid cms-panel-body" onSubmit={create}>
                     <label>
                         Tipo
@@ -79,6 +65,7 @@ export default function Index({
                         >
                             <option value="article">Artigo</option>
                             <option value="issue">Edição da newsletter</option>
+                            <option value="page">Página</option>
                         </select>
                     </label>
                     <label>

@@ -3,13 +3,18 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="robots" content="noindex,nofollow">
+    @if ($indexable)
+        <link rel="canonical" href="{{ $canonical }}">
+    @else
+        <meta name="robots" content="noindex,nofollow">
+    @endif
     <title>{{ $title }}</title>
     <meta name="description" content="{{ $description }}">
     <meta property="og:title" content="{{ $title }}">
     <meta property="og:description" content="{{ $description }}">
     <meta property="og:type" content="{{ $entry->kind === 'article' ? 'article' : 'website' }}">
     <link rel="icon" href="/awegee/media/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/awegee/styles.css">
     <link rel="stylesheet" href="/awegee/site.css">
     <link rel="stylesheet" href="/awegee/edition.css">
     <script defer src="/awegee/vendor/gsap.min.js"></script>

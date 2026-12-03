@@ -1,7 +1,8 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useState } from 'react';
-import Shell from './shell';
+import Shell from '@/layouts/cms-layout';
+import MediaPicker from '@/components/cms-media-picker';
 
 type Field = { label: string; type: string; value: string; options?: string[] };
 type Definition = {
@@ -38,9 +39,22 @@ type Props = {
     definitions: Definition[];
     canPublish: boolean;
     other: { id: string; language: string } | null;
+    history: {
+        id: number;
+        revision: string;
+        event: string;
+        created_at: string;
+        name: string | null;
+    }[];
 };
 
-export default function Edit({ entry, definitions, canPublish, other }: Props) {
+export default function Edit({
+    entry,
+    definitions,
+    canPublish,
+    other,
+    history,
+}: Props) {
     const form = useForm({
         ...entry.draft,
         menu: entry.draft.menu ?? [],
@@ -222,7 +236,7 @@ export default function Edit({ entry, definitions, canPublish, other }: Props) {
                     </a>
                     {canPublish && (
                         <button
-                            className="cms-button cms-button-rose"
+                            className="cms-button cms-button-publish"
                             type="button"
                             onClick={publish}
                             disabled={
@@ -542,25 +556,78 @@ export default function Edit({ entry, definitions, canPublish, other }: Props) {
                                                         )}
                                                     </label>
                                                     {field.type === 'image' && (
-                                                        <label className="cms-upload">
-                                                            Carregar imagem
-                                                            <input
-                                                                type="file"
-                                                                accept="image/jpeg,image/png,image/webp,image/avif"
-                                                                onChange={(
-                                                                    event,
+                                                        <>
+                                                            {value && (
+                                                                <img
+                                                                    className="cms-image-preview"
+                                                                    src={value}
+                                                                    alt=""
+                                                                    loading="lazy"
+                                                                />
+                                                            )}
+                                                            <MediaPicker
+                                                                onSelect={(
+                                                                    asset,
                                                                 ) =>
-                                                                    void upload(
-                                                                        event,
+                                                                    updateBlock(
                                                                         block.id,
-                                                                        key,
+                                                                        (
+                                                                            current,
+                                                                        ) => {
+                                                                            const altKey =
+                                                                                'f' +
+                                                                                (Number(
+                                                                                    key.slice(
+                                                                                        1,
+                                                                                    ),
+                                                                                ) +
+                                                                                    1);
+                                                                            const hasAlt =
+                                                                                /texto alternativo|descrição da imagem|alt text/i.test(
+                                                                                    definition
+                                                                                        .fields[
+                                                                                        altKey
+                                                                                    ]
+                                                                                        ?.label ??
+                                                                                        '',
+                                                                                );
+                                                                            return {
+                                                                                ...current,
+                                                                                fields: {
+                                                                                    ...current.fields,
+                                                                                    [key]: asset.url,
+                                                                                    ...(hasAlt
+                                                                                        ? {
+                                                                                              [altKey]:
+                                                                                                  asset.alt,
+                                                                                          }
+                                                                                        : {}),
+                                                                                },
+                                                                            };
+                                                                        },
                                                                     )
                                                                 }
-                                                                disabled={
-                                                                    uploading
-                                                                }
                                                             />
-                                                        </label>
+                                                            <label className="cms-upload">
+                                                                Carregar imagem
+                                                                <input
+                                                                    type="file"
+                                                                    accept="image/jpeg,image/png,image/webp,image/avif"
+                                                                    onChange={(
+                                                                        event,
+                                                                    ) =>
+                                                                        void upload(
+                                                                            event,
+                                                                            block.id,
+                                                                            key,
+                                                                        )
+                                                                    }
+                                                                    disabled={
+                                                                        uploading
+                                                                    }
+                                                                />
+                                                            </label>
+                                                        </>
                                                     )}
                                                     {error && (
                                                         <small className="cms-error">
@@ -599,6 +666,87 @@ export default function Edit({ entry, definitions, canPublish, other }: Props) {
                     </label>
                 )}
             </form>
+            <section>
+                <div className="cms-heading">
+                    <h2>Histórico de revisões</h2>
+                </div>
+                {history.length === 0 && (
+                    <p>Ainda não existem revisões guardadas.</p>
+                )}
+                <ul className="cms-list">
+                    {history.map((item) => (
+                        <li key={item.id}>
+                            <div>
+                                <strong>
+                                    {{
+                                        saved: 'Rascunho guardado',
+                                        published: 'Publicação',
+                                        archived: 'Publicação retirada',
+                                        restored: 'Revisão restaurada',
+                                    }[item.event] ?? item.event}
+                                </strong>
+                                <small>
+                                    {item.name ?? 'Sistema'} · {item.created_at}
+                                </small>
+                            </div>
+                            <button
+                                className="cms-control"
+                                type="button"
+                                disabled={
+                                    form.isDirty ||
+                                    item.revision === entry.draft_revision
+                                }
+                                onClick={() =>
+                                    router.post(
+                                        path + '/restaurar',
+                                        {
+                                            revision: entry.draft_revision,
+                                            source: item.revision,
+                                        },
+                                        {
+                                            preserveState: false,
+                                            preserveScroll: true,
+                                        },
+                                    )
+                                }
+                            >
+                                Restaurar como rascunho
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+                {canPublish &&
+                    !global &&
+                    entry.route !== '' &&
+                    entry.route !== 'en' &&
+                    entry.published_at && (
+                        <button
+                            className="cms-control"
+                            type="button"
+                            disabled={form.isDirty}
+                            onClick={() => {
+                                if (
+                                    window.confirm(
+                                        'Retirar esta versão do site público? Pode voltar a publicá-la mais tarde.',
+                                    )
+                                ) {
+                                    router.post(
+                                        path + '/arquivar',
+                                        { revision: entry.draft_revision },
+                                        { preserveState: false },
+                                    );
+                                }
+                            }}
+                        >
+                            Retirar do site
+                        </button>
+                    )}
+                {errors.revision && (
+                    <p role="alert" className="cms-error">
+                        {errors.revision}
+                    </p>
+                )}
+            </section>
         </Shell>
     );
 }

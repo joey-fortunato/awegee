@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import Shell from './shell';
+import Shell from '@/layouts/cms-layout';
 
 type Contact = {
     id: string;

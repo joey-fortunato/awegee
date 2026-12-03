@@ -13,7 +13,7 @@ class Workflow
     public function __construct(private Edition $edition) {}
 
     /** @param array<string, mixed> $input */
-    public function save(EditorialEntry $entry, array $input, int $actor): void
+    public function save(EditorialEntry $entry, array $input, int $actor, string $event = 'saved'): void
     {
         $data = Validator::make($input, [
             'revision' => ['required', 'uuid'],
@@ -78,7 +78,7 @@ class Workflow
         $this->compareAndSave($entry, $data['revision'], [
             'draft' => $entry->getAttributes()['draft'],
             'draft_revision' => Str::uuid()->toString(),
-        ], $actor, 'saved');
+        ], $actor, $event);
     }
 
     public function publish(EditorialEntry $entry, string $revision, int $actor): void
@@ -91,7 +91,7 @@ class Workflow
             return;
         }
 
-        if (str_ends_with($entry->template, ':@'.$entry->kind) && in_array($entry->kind, ['article', 'issue'], true)) {
+        if (str_ends_with($entry->template, ':@'.$entry->kind) && in_array($entry->kind, ['article', 'issue', 'page'], true)) {
             $blocks = $this->edition->visibleBlocks($entry->draft);
             $title = $blocks->firstWhere('type', 'heading')['fields']['f1'] ?? '';
             $body = $blocks->where('type', 'body')->pluck('fields.f2')->implode(' ');
@@ -107,6 +107,26 @@ class Workflow
         ], $actor, 'published');
     }
 
+    public function restore(EditorialEntry $entry, string $revision, string $source, int $actor): void
+    {
+        $payload = DB::table('editorial_revisions')->where('entry_id', $entry->id)
+            ->where('revision', $source)->latest('id')->value('payload');
+        abort_unless(is_string($payload), 404);
+        $draft = json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
+        $this->save($entry, [...$draft, 'revision' => $revision], $actor, 'restored');
+    }
+
+    public function archive(EditorialEntry $entry, string $revision, int $actor): void
+    {
+        abort_if($entry->kind === 'layout' || $entry->key === 'home' || $entry->published_at === null, 422);
+        $this->compareAndSave($entry, $revision, [
+            'published' => null,
+            'published_revision' => null,
+            'published_at' => null,
+            'draft_revision' => Str::uuid()->toString(),
+        ], $actor, 'archived');
+    }
+
     /** @param array<string, mixed> $changes */
     private function compareAndSave(EditorialEntry $entry, string $revision, array $changes, int $actor, string $event): void
     {
@@ -120,7 +140,7 @@ class Workflow
                 DB::table('editorial_revisions')->insert([
                     'entry_id' => $entry->getKey(), 'user_id' => $actor, 'event' => $event,
                     'revision' => $changes['draft_revision'] ?? $revision,
-                    'payload' => $changes['draft'] ?? $changes['published'],
+                    'payload' => $changes['draft'] ?? $changes['published'] ?? $entry->getRawOriginal('draft'),
                     'created_at' => now(),
                 ]);
 

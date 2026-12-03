@@ -7,6 +7,8 @@ use App\Models\EditorialEntry;
 use App\Models\NewsletterSubscriber;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class EditorialCmsTest extends TestCase
@@ -115,6 +117,50 @@ class EditorialCmsTest extends TestCase
         $this->post(route('cms.publish', $entry), ['revision' => $entry->fresh()->draft_revision])->assertRedirect();
         $this->get('/categoria/cultura')->assertSee('Ligações editoriais');
         $this->get('/en')->assertDontSee('Ligações editoriais');
+    }
+
+    public function test_published_pages_can_be_restored_as_drafts_and_withdrawn(): void
+    {
+        $this->seed();
+        $this->actingAs($this->editor('publisher'));
+        $this->post(route('cms.create'), ['title' => 'Manifesto inicial', 'kind' => 'page', 'language' => 'pt', 'slug' => 'editorial'])->assertRedirect();
+        $entry = EditorialEntry::query()->where('route', 'paginas/editorial')->firstOrFail();
+        $draft = [...$entry->draft, 'revision' => $entry->draft_revision];
+        $draft['blocks'][1]['fields']['f2'] = 'Corpo do manifesto.';
+        $this->patch(route('cms.update', $entry), $draft)->assertSessionHasNoErrors();
+        $first = $entry->fresh()->draft_revision;
+        $this->get('/paginas/editorial')->assertNotFound();
+        $this->get(route('cms.preview', $entry))->assertSee('Corpo do manifesto.');
+        config(['editorial.indexable' => true]);
+        $this->get('/sitemap.xml')->assertOk()->assertDontSee('/paginas/editorial');
+        $this->post(route('cms.publish', $entry), ['revision' => $first])->assertSessionHasNoErrors();
+        $this->get('/sitemap.xml')->assertOk()->assertSee('/paginas/editorial');
+        $this->get(route('cms.preview', $entry))->assertSee('noindex,nofollow');
+        $draft['title'] = 'Manifesto actualizado';
+        $draft['revision'] = $first;
+        $this->patch(route('cms.update', $entry), $draft)->assertSessionHasNoErrors();
+        $this->post(route('cms.restore', $entry), ['revision' => $entry->fresh()->draft_revision, 'source' => $first])->assertSessionHasNoErrors();
+        $this->assertSame('Manifesto inicial', $entry->fresh()->draft['title']);
+        $this->get('/paginas/editorial')->assertOk()->assertSee('Manifesto inicial');
+        $this->post(route('cms.archive', $entry), ['revision' => $entry->fresh()->draft_revision])->assertSessionHasNoErrors();
+        $this->get('/paginas/editorial')->assertNotFound();
+        $this->post(route('cms.publish', $entry), ['revision' => $entry->fresh()->draft_revision])->assertSessionHasNoErrors();
+        $this->get('/paginas/editorial')->assertOk();
+    }
+
+    public function test_image_library_is_authorized_and_metadata_changes_preserve_the_url(): void
+    {
+        Storage::fake('local');
+        $this->getJson(route('cms.media.search'))->assertUnauthorized();
+        $this->actingAs($this->editor('editor'));
+        $image = $this->postJson(route('cms.media.upload'), [
+            'image' => UploadedFile::fake()->image('galeria.png'),
+            'name' => 'Galeria',
+            'alt' => 'Retrato na galeria',
+        ])->assertCreated()->json();
+        $this->patch(route('cms.media.update', $image['id']), ['name' => 'Galeria nova', 'credit' => 'AWEGEE'])->assertRedirect();
+        $this->getJson(route('cms.media.search', ['q' => 'nova']))->assertJsonPath('data.0.url', $image['url'])->assertJsonPath('data.0.credit', 'AWEGEE');
+        $this->get($image['url'])->assertOk();
     }
 
     private function editor(string $role): User

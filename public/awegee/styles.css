@@ -1,0 +1,22 @@
+@font-face{font-family:Newsreader;src:url("vendor/newsreader.woff2") format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:Manrope;src:url("vendor/manrope.woff2") format("woff2");font-weight:200 800;font-display:swap}
+
+:root {
+  --white:#fff;--ink:#111;--pink:#f8e7e8;--rose:#c77b83;--rose-text:#8b4249;--muted:#666;--border:#dedbd8;
+  --font-editorial:Newsreader,Georgia,serif;--font-interface:Manrope,Arial,sans-serif;
+  --editorial:var(--font-editorial);--interface:var(--font-interface);
+  --gutter:24px;--outside:clamp(24px,4.2vw,76px);--section:clamp(64px,6vw,96px);--header:127px;
+}
+
+:root {
+  --awegee-surface: #fff;
+  --awegee-ink: #111;
+  --awegee-muted-ink: #666;
+  --awegee-muted-surface: #f5f4f2;
+  --awegee-strong: #000;
+  --awegee-focus: #444;
+  --awegee-rule: #dedbd8;
+  --awegee-error: #9d2238;
+  --awegee-radius: 0;
+  --awegee-space: clamp(1rem, 4vw, 3.75rem);
+}

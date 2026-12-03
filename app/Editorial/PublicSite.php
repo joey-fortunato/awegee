@@ -109,6 +109,8 @@ class PublicSite
             'content' => $markup,
             'related' => $related,
             'listing' => $listing,
+            'canonical' => url('/'.$entry->route),
+            'indexable' => config('editorial.indexable') && $status === 200 && ! request()->routeIs('cms.preview'),
         ], $status);
     }
 
@@ -120,6 +122,17 @@ class PublicSite
         return response('window.AWEGEE_SEARCH_INDEX = '.$articles->toJson(JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT).';', 200, [
             'Content-Type' => 'application/javascript; charset=UTF-8',
         ]);
+    }
+
+    public function sitemap(): Response
+    {
+        abort_unless(config('editorial.indexable') === true, 404);
+        $routes = EditorialEntry::query()->whereNotNull('published_at')
+            ->where('kind', '!=', 'layout')->where('route', '!=', '404.html')
+            ->orderBy('route')->pluck('route');
+
+        return response()->view('editorial.sitemap', ['routes' => $routes])
+            ->header('Content-Type', 'application/xml; charset=UTF-8');
     }
 
     /** @return array<string, string> */
