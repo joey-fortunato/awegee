@@ -1,0 +1,127 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Editorial\Edition;
+use App\Models\EditorialEntry;
+use App\Models\NewsletterSubscriber;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class EditorialCmsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_all_seeded_public_pages_have_a_renderable_route(): void
+    {
+        $this->seed();
+        foreach (EditorialEntry::query()->where('kind', '!=', 'layout')->get() as $entry) {
+            $response = $this->get('/'.$entry->route);
+            $response->assertStatus($entry->route === '404.html' ? 404 : 200);
+            $response->assertSee('<main ', false)->assertDontSee('__AWEGEE_FIELD_');
+        }
+        $this->get('/@layout/pt')->assertNotFound();
+        $this->get('/index.html')->assertRedirect('/');
+    }
+
+    public function test_editor_can_save_and_preview_but_only_publisher_can_publish(): void
+    {
+        $this->seed();
+        $entry = EditorialEntry::query()->where('route', '')->firstOrFail();
+        $english = EditorialEntry::query()->where('route', 'en')->firstOrFail();
+        $edit = route('cms.update', $entry);
+        $publish = route('cms.publish', $entry);
+        $original = $entry->draft_revision;
+        $draft = [...$entry->draft, 'title' => 'Revisão de teste AWEGEE', 'revision' => $original];
+
+        $this->get(route('cms.preview', $entry))->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->create())->get('/cms')->assertForbidden();
+        $this->actingAs($this->editor('editor'))->patch($edit, $draft)->assertRedirect(route('cms.edit', $entry));
+        $this->get(route('cms.preview', $entry))->assertOk()->assertSee('Revisão de teste AWEGEE')->assertHeader('Cache-Control', 'no-store, private');
+        $this->get('/')->assertDontSee('Revisão de teste AWEGEE');
+        $entry->refresh();
+        $this->post($publish, ['revision' => $entry->draft_revision])->assertForbidden();
+
+        $this->actingAs($this->editor('publisher'));
+        $this->patchJson($edit, $draft)->assertUnprocessable()->assertJsonValidationErrors('revision');
+        $this->post($publish, ['revision' => $entry->draft_revision])->assertRedirect();
+        $this->get('/')->assertSee('Revisão de teste AWEGEE');
+        $this->get('/en')->assertDontSee('Revisão de teste AWEGEE');
+        $this->assertSame($english->published_revision, $english->fresh()->published_revision);
+    }
+
+    public function test_news_and_newsletter_publication_appear_in_their_respective_indexes(): void
+    {
+        $this->seed();
+        $this->actingAs($this->editor('publisher'));
+
+        foreach (['article' => '/arquivo', 'issue' => '/newsletter'] as $kind => $listing) {
+            $title = 'Título de teste '.$kind;
+            $this->post(route('cms.create'), [
+                'title' => $title, 'kind' => $kind, 'language' => 'pt', 'slug' => 'novo-conteudo',
+            ])->assertRedirect();
+            $entry = EditorialEntry::query()->where('kind', $kind)->whereNull('published_at')->firstOrFail();
+            $this->get('/'.$entry->route)->assertNotFound();
+            $this->get($listing)->assertDontSee($title);
+            $draft = [...$entry->draft, 'revision' => $entry->draft_revision];
+            $draft['blocks'][2]['fields']['f2'] = 'Conteúdo de verificação da publicação.';
+            if ($kind === 'article') {
+                $template = app(Edition::class)->template($entry->template);
+                $gallery = collect($template['blocks'])->firstWhere('key', 'gallery');
+                $draft['blocks'][] = [
+                    'id' => 'gallery',
+                    'type' => 'gallery',
+                    'visible' => true,
+                    'fields' => array_map(fn (array $field): string => $field['value'], $gallery['fields']),
+                ];
+            }
+            $this->patch(route('cms.update', $entry), $draft)->assertRedirect();
+            $this->post(route('cms.publish', $entry), ['revision' => $entry->fresh()->draft_revision])->assertRedirect();
+            $this->get('/'.$entry->route)->assertOk()->assertSee($title);
+            if ($kind === 'article') {
+                $this->get('/'.$entry->route)->assertSee('data-gallery-dialog', false);
+            }
+            $this->get($listing)->assertSee($title);
+        }
+        $this->get('/categoria/cultura')->assertSee('Título de teste article');
+    }
+
+    public function test_subscriptions_require_consent_and_contacts_require_administrator_access(): void
+    {
+        $endpoint = '/subscrever';
+        $this->postJson($endpoint, ['email' => 'reader@example.test'])->assertUnprocessable();
+        $this->postJson($endpoint, ['email' => 'Reader@Example.test', 'consent' => 'yes'])->assertOk();
+        $this->postJson($endpoint, ['email' => 'reader@example.test', 'consent' => 'yes'])->assertOk();
+        $this->assertDatabaseCount('newsletter_subscribers', 1);
+        $subscriber = NewsletterSubscriber::query()->firstOrFail();
+        $this->actingAs($this->editor('publisher'))->get('/cms/contactos')->assertForbidden();
+        $this->actingAs($this->editor('admin'))->patch(route('cms.unsubscribe', $subscriber))->assertRedirect();
+        $this->assertNotNull($subscriber->fresh()->unsubscribed_at);
+    }
+
+    public function test_global_navigation_uses_the_published_menu_of_each_language(): void
+    {
+        $this->seed();
+        $entry = EditorialEntry::query()->where('route', '@layout/pt')->firstOrFail();
+        $this->actingAs($this->editor('publisher'));
+        $this->patch(route('cms.update', $entry), [
+            ...$entry->draft,
+            'revision' => $entry->draft_revision,
+            'menu' => [['label' => 'Ligações editoriais', 'url' => '/arquivo', 'area' => 'both']],
+        ])->assertRedirect();
+        $this->get(route('cms.preview', $entry))->assertSee('Ligações editoriais');
+        $this->get('/')->assertDontSee('Ligações editoriais');
+        $this->post(route('cms.publish', $entry), ['revision' => $entry->fresh()->draft_revision])->assertRedirect();
+        $this->get('/categoria/cultura')->assertSee('Ligações editoriais');
+        $this->get('/en')->assertDontSee('Ligações editoriais');
+    }
+
+    private function editor(string $role): User
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['editorial_role' => $role])->save();
+
+        return $user;
+    }
+}

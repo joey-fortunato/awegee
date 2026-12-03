@@ -1,0 +1,325 @@
+@font-face {
+    font-family: Manrope;
+    src: url('/awegee/vendor/manrope.woff2') format('woff2');
+    font-weight: 200 800;
+    font-display: swap;
+}
+@font-face {
+    font-family: Newsreader;
+    src: url('/awegee/vendor/newsreader.woff2') format('woff2');
+    font-weight: 200 800;
+    font-display: swap;
+}
+.cms {
+    min-height: 100dvh;
+    background: #fffcfb;
+    color: #191517;
+    font:
+        500 1rem/1.55 Manrope,
+        sans-serif;
+}
+.cms-frame {
+    width: min(100% - 2rem, 75rem);
+    margin-inline: auto;
+}
+.cms-header {
+    background: #fff;
+    border-bottom: 1px solid #e6d8dc;
+}
+.cms-navigation,
+.cms-heading,
+.cms-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem 1.2rem;
+}
+.cms-navigation,
+.cms-heading {
+    justify-content: space-between;
+}
+.cms-navigation {
+    padding-block: 1.1rem;
+}
+.cms-navigation nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.2rem;
+    font-weight: 700;
+    font-size: 0.875rem;
+}
+.cms-brand {
+    width: 7.5rem;
+    height: auto;
+}
+.cms-main {
+    padding-block: 2.75rem 4rem;
+}
+.cms-heading {
+    margin-block: 1.2rem 1.8rem;
+}
+.cms h1,
+.cms h2 {
+    font-family: Newsreader, Georgia, serif;
+    font-weight: 500;
+    line-height: 1;
+}
+.cms h1 {
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    overflow-wrap: anywhere;
+}
+.cms h2 {
+    font-size: 2.15rem;
+    margin: 1.6rem 0 1rem;
+}
+.cms-kicker {
+    color: #79334a;
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 0.45rem;
+}
+.cms-button,
+.cms-control {
+    cursor: pointer;
+    border-radius: 0.2rem;
+    padding: 0.58rem 0.82rem;
+    font-weight: 800;
+    text-decoration: none;
+    font-size: 0.86rem;
+}
+.cms-button {
+    background: #191517;
+    color: white;
+    border: 1px solid transparent;
+}
+.cms-button-light,
+.cms-control {
+    background: white;
+    color: #191517;
+    border: 1px solid #cdbdc2;
+}
+.cms-button-rose {
+    background: #943d59;
+    color: white;
+}
+.cms-button:hover,
+.cms-control:hover {
+    text-decoration: underline;
+}
+.cms button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+.cms a:not(.cms-button):hover {
+    color: #943d59;
+    text-decoration: underline;
+}
+.cms-back {
+    font-weight: 800;
+}
+.cms-panel {
+    margin-block: 0.7rem;
+    border: 1px solid #e6d8dc;
+    background: white;
+}
+.cms-panel summary {
+    cursor: pointer;
+    padding: 0.9rem 1rem;
+    font-weight: 800;
+}
+.cms-panel[open] summary {
+    background: #f8e9ee;
+}
+.cms-panel-body {
+    padding: 1rem;
+}
+.cms-panel-body .cms-actions {
+    margin-bottom: 1rem;
+}
+.cms-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 1rem;
+}
+.cms-filters {
+    grid-template-columns: 2fr 1fr 1fr;
+    margin-block: 1.5rem;
+}
+.cms label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+}
+.cms .cms-checkbox {
+    flex-direction: row;
+    align-items: center;
+}
+.cms input:not([type='checkbox']),
+.cms select,
+.cms textarea {
+    width: 100%;
+    color: inherit;
+    background: white;
+    border: 1px solid #bfadb4;
+    border-radius: 0.18rem;
+    padding: 0.58rem;
+}
+.cms :focus-visible {
+    outline: 2px solid #943d59;
+    outline-offset: 3px;
+}
+.cms .cms-upload {
+    margin-top: 0.35rem;
+    color: #584b51;
+    font-size: 0.75rem;
+}
+.cms .cms-wide {
+    grid-column: 1 / -1;
+}
+.cms-list {
+    padding-left: 0;
+    list-style: none;
+}
+.cms-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem 1.2rem;
+    border-bottom: 1px solid #e6d8dc;
+    padding-block: 0.7rem;
+    overflow-wrap: anywhere;
+}
+.cms-list div {
+    display: grid;
+}
+.cms-list a {
+    font-weight: 800;
+}
+.cms small {
+    color: #685760;
+}
+.cms-status {
+    border-radius: 0.15rem;
+    padding: 0.22rem 0.5rem;
+    color: #582c3c;
+    background: #f6e8ed;
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+.cms-notice {
+    margin-block: 0.5rem;
+    min-height: 1.5em;
+    color: #582c3c;
+}
+.cms .cms-error {
+    color: #a1233b;
+}
+.cms-add {
+    max-width: 24rem;
+    margin-top: 1.25rem;
+}
+@media (max-width: 650px) {
+    .cms-main {
+        padding-top: 1.8rem;
+    }
+    .cms-grid,
+    .cms-filters {
+        grid-template-columns: 1fr;
+    }
+}
+.cms-menu-item {
+    margin-bottom: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid #e6d8dc;
+}
+.cms-auth {
+    --background: #fff;
+    --foreground: #191517;
+    --muted-foreground: #65565d;
+    --border: #e6d8dc;
+    --input: #bfadb4;
+    --ring: #943d59;
+    color-scheme: light;
+}
+.cms-auth-main {
+    width: min(100% - 2rem, 62rem);
+    padding-block: clamp(1.5rem, 9vh, 6rem);
+}
+.cms-auth-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    background: white;
+    border: 1px solid #e6d8dc;
+}
+.cms-auth-intro,
+.cms-auth-form {
+    padding: clamp(1.5rem, 5vw, 3.75rem);
+}
+.cms-auth-intro {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: #f8e9ee;
+}
+.cms-auth-intro h1 {
+    max-width: 9ch;
+}
+.cms-auth-form h2 {
+    margin-top: 0;
+}
+.cms-auth-fields {
+    display: grid;
+    gap: 1rem;
+}
+.cms-auth-fields label {
+    margin-bottom: 0.3rem;
+}
+.cms-auth-fields input[name='password'] {
+    height: auto;
+    padding-right: 2.75rem;
+}
+.cms-auth-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.8rem;
+    font-size: 0.82rem;
+}
+.cms-auth-options input {
+    accent-color: #943d59;
+}
+.cms-auth-options .cms-checkbox {
+    margin: 0;
+}
+.cms-auth-options a,
+.cms-auth-register {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+.cms-auth-submit {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+}
+.cms-auth-register {
+    display: inline-block;
+    margin-top: 1rem;
+    font-size: 0.875rem;
+}
+@media (max-width: 700px) {
+    .cms-auth-panel {
+        grid-template-columns: 1fr;
+    }
+    .cms-auth-intro h1 {
+        max-width: none;
+    }
+}

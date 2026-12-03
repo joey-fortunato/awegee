@@ -1,125 +1,167 @@
 import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
+import PasskeyVerify from '@/components/passkey-verify';
 import PasswordInput from '@/components/password-input';
-import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-/* @chisel-registration */
 import { register } from '@/routes';
-/* @end-chisel-registration */
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
-/* @chisel-passkeys */
-import PasskeyVerify from '@/components/passkey-verify';
-/* @end-chisel-passkeys */
 
 type Props = {
     status?: string;
     canResetPassword: boolean;
+    canRegister?: boolean;
 };
 
-export default function Login({ status, canResetPassword }: Props) {
+export default function Login({
+    status,
+    canResetPassword,
+    canRegister,
+}: Props) {
     return (
-        <>
-            <Head title="Log in" />
-
-            {/* @chisel-passkeys */}
-            <PasskeyVerify />
-            {/* @end-chisel-passkeys */}
-
-            <Form
-                {...store.form()}
-                resetOnSuccess={['password']}
-                className="flex flex-col gap-6"
-            >
-                {({ processing, errors }) => (
-                    <>
-                        <div className="grid gap-6">
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    name="email"
-                                    required
-                                    autoFocus
-                                    tabIndex={1}
-                                    autoComplete="email"
-                                    placeholder="email@example.com"
-                                />
-                                <InputError message={errors.email} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <div className="flex items-center">
-                                    <Label htmlFor="password">Password</Label>
-                                    {canResetPassword && (
-                                        <TextLink
-                                            href={request()}
-                                            className="ml-auto text-sm"
-                                            tabIndex={5}
-                                        >
-                                            Forgot your password?
-                                        </TextLink>
-                                    )}
-                                </div>
-                                <PasswordInput
-                                    id="password"
-                                    name="password"
-                                    required
-                                    tabIndex={2}
-                                    autoComplete="current-password"
-                                    placeholder="Password"
-                                />
-                                <InputError message={errors.password} />
-                            </div>
-
-                            <div className="flex items-center space-x-3">
-                                <Checkbox
-                                    id="remember"
-                                    name="remember"
-                                    tabIndex={3}
-                                />
-                                <Label htmlFor="remember">Remember me</Label>
-                            </div>
-
-                            <Button
-                                type="submit"
-                                className="mt-4 w-full"
-                                tabIndex={4}
-                                disabled={processing}
-                                data-test="login-button"
-                            >
-                                {processing && <Spinner />}
-                                Log in
-                            </Button>
-                        </div>
-
-                        {/* @chisel-registration */}
-                        <div className="text-center text-sm text-muted-foreground">
-                            Don't have an account?{' '}
-                            <TextLink href={register()} tabIndex={5}>
-                                Sign up
-                            </TextLink>
-                        </div>
-                        {/* @end-chisel-registration */}
-                    </>
-                )}
-            </Form>
-
-            {status && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
-                    {status}
+        <div className="cms cms-auth" lang="pt-PT">
+            <Head title="Entrar no CMS">
+                <link
+                    rel="icon"
+                    type="image/svg+xml"
+                    href="/awegee/media/favicon.svg"
+                />
+            </Head>
+            <header className="cms-header">
+                <div className="cms-frame cms-navigation">
+                    <a href="/">
+                        <img
+                            className="cms-brand"
+                            src="/awegee/media/edition/logo-drive.webp"
+                            alt="AWEGEE"
+                        />
+                    </a>
+                    <nav aria-label="Navegação">
+                        <a href="/">
+                            Voltar ao site <span aria-hidden="true">↗</span>
+                        </a>
+                    </nav>
                 </div>
-            )}
-        </>
+            </header>
+            <main className="cms-frame cms-auth-main">
+                <section
+                    className="cms-auth-panel"
+                    aria-labelledby="login-title"
+                >
+                    <div className="cms-auth-intro">
+                        <p className="cms-kicker">AWEGEE</p>
+                        <h1 id="login-title">Painel editorial</h1>
+                    </div>
+                    <div className="cms-auth-form">
+                        <h2>Entrar</h2>
+                        {status && (
+                            <p className="cms-notice" role="status">
+                                {status}
+                            </p>
+                        )}
+                        <PasskeyVerify
+                            label="Entrar com chave de acesso"
+                            loadingLabel="A autenticar…"
+                            separator="Ou entre com email"
+                        />
+                        <Form {...store.form()} resetOnSuccess={['password']}>
+                            {({ processing, errors }) => (
+                                <div className="cms-auth-fields">
+                                    <div>
+                                        <label htmlFor="email">
+                                            Endereço de email
+                                        </label>
+                                        <input
+                                            id="email"
+                                            name="email"
+                                            type="email"
+                                            autoComplete="username"
+                                            required
+                                            aria-invalid={Boolean(errors.email)}
+                                            aria-describedby={
+                                                errors.email
+                                                    ? 'login-email-error'
+                                                    : undefined
+                                            }
+                                        />
+                                        {errors.email && (
+                                            <div
+                                                id="login-email-error"
+                                                role="alert"
+                                            >
+                                                <InputError
+                                                    message={errors.email}
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <label htmlFor="password">
+                                            Palavra-passe
+                                        </label>
+                                        <PasswordInput
+                                            id="password"
+                                            name="password"
+                                            required
+                                            autoComplete="current-password"
+                                            aria-invalid={Boolean(
+                                                errors.password,
+                                            )}
+                                            aria-describedby={
+                                                errors.password
+                                                    ? 'login-password-error'
+                                                    : undefined
+                                            }
+                                        />
+                                        {errors.password && (
+                                            <div
+                                                id="login-password-error"
+                                                role="alert"
+                                            >
+                                                <InputError
+                                                    message={errors.password}
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className="cms-auth-options">
+                                        <label className="cms-checkbox">
+                                            <input
+                                                name="remember"
+                                                type="checkbox"
+                                                value="on"
+                                            />{' '}
+                                            Manter sessão iniciada
+                                        </label>
+                                        {canResetPassword && (
+                                            <a href={request.url()}>
+                                                Esqueci-me da palavra-passe
+                                            </a>
+                                        )}
+                                    </div>
+                                    <button
+                                        className="cms-button cms-auth-submit"
+                                        type="submit"
+                                        disabled={processing}
+                                        data-test="login-button"
+                                    >
+                                        {processing && <Spinner />} Entrar no
+                                        CMS
+                                    </button>
+                                </div>
+                            )}
+                        </Form>
+                        {canRegister && (
+                            <a
+                                className="cms-auth-register"
+                                href={register.url()}
+                            >
+                                Criar conta
+                            </a>
+                        )}
+                    </div>
+                </section>
+            </main>
+        </div>
     );
 }
-
-Login.layout = {
-    title: 'Log in to your account',
-    description: 'Enter your email and password below to log in',
-};
