@@ -299,8 +299,7 @@
 .cms-auth-options .cms-checkbox {
     margin: 0;
 }
-.cms-auth-options a,
-.cms-auth-register {
+.cms-auth-options a {
     text-decoration: underline;
     text-underline-offset: 0.2em;
 }
@@ -310,11 +309,6 @@
     align-items: center;
     gap: 0.5rem;
     min-height: 2.75rem;
-}
-.cms-auth-register {
-    display: inline-block;
-    margin-top: 1rem;
-    font-size: 0.875rem;
 }
 @media (max-width: 700px) {
     .cms-auth-panel {

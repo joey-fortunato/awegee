@@ -2,21 +2,15 @@ import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Spinner } from '@/components/ui/spinner';
-import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
 
 type Props = {
     status?: string;
     canResetPassword: boolean;
-    canRegister?: boolean;
 };
 
-export default function Login({
-    status,
-    canResetPassword,
-    canRegister,
-}: Props) {
+export default function Login({ status, canResetPassword }: Props) {
     return (
         <div className="cms cms-auth" lang="pt-PT">
             <Head title="Entrar no CMS">
@@ -141,14 +135,6 @@ export default function Login({
                                     </div>
                                 )}
                             </Form>
-                            {canRegister && (
-                                <a
-                                    className="cms-auth-register"
-                                    href={register.url()}
-                                >
-                                    Criar conta
-                                </a>
-                            )}
                         </div>
                     </div>
                 </section>
