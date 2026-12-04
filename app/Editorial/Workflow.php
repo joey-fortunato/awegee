@@ -6,14 +6,15 @@ use App\Models\EditorialEntry;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class Workflow
 {
-    public function __construct(private Edition $edition) {}
+    public function __construct(private Edition $edition, private Categories $categories) {}
 
     /** @param array<string, mixed> $input */
-    public function save(EditorialEntry $entry, array $input, int $actor): void
+    public function save(EditorialEntry $entry, array $input, int $actor, string $event = 'saved', ?string $integration = null): void
     {
         $data = Validator::make($input, [
             'revision' => ['required', 'uuid'],
@@ -28,6 +29,11 @@ class Workflow
             'menu.*.label' => ['required', 'string', 'max:32'],
             'menu.*.url' => ['required', 'string', 'max:2048'],
             'menu.*.area' => ['required', 'in:both,desktop,mobile'],
+            'hero' => ['sometimes', 'array:mode,articles'],
+            'hero.mode' => ['required_with:hero', 'in:latest,manual'],
+            'hero.articles' => ['array', 'max:'.Hero::LIMIT],
+            'hero.articles.*' => ['uuid', 'distinct', Rule::exists('editorial_entries', 'id')
+                ->where('kind', 'article')->where('language', $entry->language)],
         ])->validate();
 
         $template = $this->edition->template($entry->template);
@@ -35,6 +41,7 @@ class Workflow
         $definitions = array_column($template['blocks'], null, 'key');
         $blocks = [];
         $used = [];
+        $previousBlocks = array_column($entry->draft['blocks'], null, 'id');
         foreach ($data['blocks'] as $index => $block) {
             $definition = $definitions[$block['type']] ?? null;
             if (! $definition) {
@@ -54,6 +61,15 @@ class Workflow
                     throw ValidationException::withMessages(["blocks.$index.fields.$key" => 'Reveja o valor deste campo.']);
                 }
 
+                if ($block['type'] === 'heading' && $key === 'f4' && $entry->kind === 'article') {
+                    $value = $this->categories->slug($value);
+                    $previous = $previousBlocks[$block['id']]['fields']['f4'] ?? '';
+                    if ($value !== '' && $value !== $this->categories->slug($previous)
+                        && ! isset($this->categories->published($entry->language)[$value])) {
+                        throw ValidationException::withMessages(["blocks.$index.fields.$key" => 'Escolha uma categoria publicada neste idioma.']);
+                    }
+                }
+
                 $fields[$key] = $value;
             }
 
@@ -65,6 +81,10 @@ class Workflow
         }
 
         $draft = ['title' => $data['title'], 'description' => $data['description'] ?? '', 'blocks' => $blocks];
+        if ($entry->key === 'home') {
+            $mode = $data['hero']['mode'] ?? 'latest';
+            $draft['hero'] = ['mode' => $mode, 'articles' => $mode === 'manual' ? array_values($data['hero']['articles'] ?? []) : []];
+        }
         if ($entry->kind === 'layout') {
             $draft['menu'] = array_values($data['menu'] ?? []);
             foreach ($draft['menu'] as $index => $item) {
@@ -78,10 +98,10 @@ class Workflow
         $this->compareAndSave($entry, $data['revision'], [
             'draft' => $entry->getAttributes()['draft'],
             'draft_revision' => Str::uuid()->toString(),
-        ], $actor, 'saved');
+        ], $actor, $event, $integration);
     }
 
-    public function publish(EditorialEntry $entry, string $revision, int $actor): void
+    public function publish(EditorialEntry $entry, string $revision, int $actor, ?string $integration = null): void
     {
         if ($entry->draft_revision !== $revision) {
             throw ValidationException::withMessages(['revision' => 'Esta revisão mudou. Actualize a página antes de publicar.']);
@@ -91,7 +111,7 @@ class Workflow
             return;
         }
 
-        if (str_ends_with($entry->template, ':@'.$entry->kind) && in_array($entry->kind, ['article', 'issue'], true)) {
+        if (str_ends_with($entry->template, ':@'.$entry->kind) && in_array($entry->kind, ['article', 'issue', 'page'], true)) {
             $blocks = $this->edition->visibleBlocks($entry->draft);
             $title = $blocks->firstWhere('type', 'heading')['fields']['f1'] ?? '';
             $body = $blocks->where('type', 'body')->pluck('fields.f2')->implode(' ');
@@ -104,13 +124,33 @@ class Workflow
             'published' => $entry->getRawOriginal('draft'),
             'published_revision' => $revision,
             'published_at' => now(),
-        ], $actor, 'published');
+        ], $actor, 'published', $integration);
+    }
+
+    public function restore(EditorialEntry $entry, string $revision, string $source, int $actor): void
+    {
+        $payload = DB::table('editorial_revisions')->where('entry_id', $entry->id)
+            ->where('revision', $source)->latest('id')->value('payload');
+        abort_unless(is_string($payload), 404);
+        $draft = json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
+        $this->save($entry, [...$draft, 'revision' => $revision], $actor, 'restored');
+    }
+
+    public function archive(EditorialEntry $entry, string $revision, int $actor): void
+    {
+        abort_if($entry->kind === 'layout' || $entry->key === 'home' || $entry->published_at === null, 422);
+        $this->compareAndSave($entry, $revision, [
+            'published' => null,
+            'published_revision' => null,
+            'published_at' => null,
+            'draft_revision' => Str::uuid()->toString(),
+        ], $actor, 'archived');
     }
 
     /** @param array<string, mixed> $changes */
-    private function compareAndSave(EditorialEntry $entry, string $revision, array $changes, int $actor, string $event): void
+    private function compareAndSave(EditorialEntry $entry, string $revision, array $changes, int $actor, string $event, ?string $integration = null): void
     {
-        DB::transaction(function () use ($entry, $revision, $changes, $actor, $event): void {
+        DB::transaction(function () use ($entry, $revision, $changes, $actor, $event, $integration): void {
             $query = EditorialEntry::query()->whereKey($entry->getKey())->where('draft_revision', $revision);
             if ($event === 'published') {
                 $query->where(fn ($query) => $query->whereNull('published_revision')->orWhere('published_revision', '!=', $revision));
@@ -119,8 +159,9 @@ class Workflow
             if ($query->update($changes)) {
                 DB::table('editorial_revisions')->insert([
                     'entry_id' => $entry->getKey(), 'user_id' => $actor, 'event' => $event,
+                    'integration_id' => $integration,
                     'revision' => $changes['draft_revision'] ?? $revision,
-                    'payload' => $changes['draft'] ?? $changes['published'],
+                    'payload' => $changes['draft'] ?? $changes['published'] ?? $entry->getRawOriginal('draft'),
                     'created_at' => now(),
                 ]);
 

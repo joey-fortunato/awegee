@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -30,6 +31,13 @@ class AuthenticationTest extends TestCase
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
+    }
+
+    public function test_passkey_login_is_disabled(): void
+    {
+        $this->assertFalse(Route::has('passkey.login'));
+        $this->assertFalse(Route::has('passkey.login-options'));
+        $this->get('/passkeys/login/options')->assertNotFound();
     }
 
     /* @chisel-2fa */

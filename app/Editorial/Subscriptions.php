@@ -9,6 +9,13 @@ use Illuminate\Support\Facades\Validator;
 
 class Subscriptions
 {
+    public function api(Request $request): JsonResponse
+    {
+        $request->validate(['locale' => ['sometimes', 'in:pt,en']]);
+
+        return $this->store($request);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $english = $request->input('language') === 'en' || $request->input('locale') === 'en';

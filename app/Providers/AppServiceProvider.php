@@ -29,6 +29,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('awegee-edit', fn (User $user): bool => in_array($user->getAttribute('editorial_role'), ['editor', 'publisher', 'admin'], true));
         Gate::define('awegee-publish', fn (User $user): bool => in_array($user->getAttribute('editorial_role'), ['publisher', 'admin'], true));
         Gate::define('awegee-contacts', fn (User $user): bool => $user->getAttribute('editorial_role') === 'admin');
+        Gate::define('awegee-admin', fn (User $user): bool => $user->getAttribute('editorial_role') === 'admin');
     }
 
     /**

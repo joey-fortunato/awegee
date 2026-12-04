@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
-import Shell from './shell';
+import Shell from '@/layouts/cms-layout';
+import { editorialLanguage } from '@/lib/editorial-language';
 
 type Contact = {
     id: string;
@@ -31,8 +32,8 @@ export default function Contacts({ contacts }: Props) {
                         <div>
                             <strong>{contact.email}</strong>
                             <small>
-                                {contact.language.toUpperCase()} · Consentimento
-                                em{' '}
+                                {editorialLanguage(contact.language)} ·
+                                Consentimento em{' '}
                                 {new Date(
                                     contact.consented_at,
                                 ).toLocaleDateString('pt-PT')}

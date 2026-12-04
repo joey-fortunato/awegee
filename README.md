@@ -11,7 +11,7 @@ O site editorial é servido por Laravel. O CMS usa Inertia e React e partilha a 
 
 A cópia local de revisão contém as fotografias da referência em `public/awegee/media/edition`. Num checkout sem esse conjunto, o Laravel apresenta uma imagem de substituição. Os ficheiros desse directório ficam fora do Git até à confirmação da sua publicação.
 
-Crie a conta através de `/register` e conclua a verificação de email. Em ambiente local, o mailer `log` escreve a ligação de verificação em `storage/logs/laravel.log`. Atribua a função à conta existente com `php artisan awegee:grant editora@example.test publisher`. O exemplo usa um endereço fictício.
+Numa instalação nova, crie o primeiro administrador com `php artisan awegee:bootstrap-admin admin@example.test "Administrador"`. O comando pede a palavra-passe de forma interactiva. As contas seguintes são criadas em **Administração → Utilizadores** e ficam activas de imediato. Para alterar a função de uma conta existente na linha de comandos, use `php artisan awegee:grant editora@example.test publisher`.
 
 | Função      | Rascunho e pré-visualização | Publicação | Contactos |
 | ----------- | --------------------------- | ---------- | --------- |
@@ -19,7 +19,7 @@ Crie a conta através de `/register` e conclua a verificação de email. Em ambi
 | `publisher` | Sim                         | Sim        |           |
 | `admin`     | Sim                         | Sim        | Sim       |
 
-O comando aceita `none` para revogar acesso editorial. O registo de uma conta não concede uma função.
+O comando `awegee:grant` aceita `none` para revogar acesso editorial.
 
 ## Edição
 
