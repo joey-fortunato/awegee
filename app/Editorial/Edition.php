@@ -15,6 +15,7 @@ class Edition
             'article' => 'artigo/',
             'issue' => 'newsletter/edicoes/',
             'page' => 'paginas/',
+            default => abort(422, 'Tipo de conteúdo inválido.'),
         };
         $key = $prefix.$slug;
         $route = match (true) {

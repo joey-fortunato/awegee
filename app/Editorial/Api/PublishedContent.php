@@ -55,6 +55,7 @@ class PublishedContent
             'page' => in_array($slug, ['home', 'inicio'], true)
                 ? [rtrim($prefix, '/')]
                 : [$prefix.$slug, $prefix.'paginas/'.$slug],
+            default => abort(404),
         };
         $entry = $this->entries($locale, $kind)->whereIn('route', $routes)
             ->orderBy('route')->firstOrFail();
@@ -104,7 +105,21 @@ class PublishedContent
     /** @return list<array{type: string, fields: array<string, string>}> */
     private function blocks(EditorialEntry $entry): array
     {
-        return $this->edition->visibleBlocks($entry->published ?? [])
-            ->map(fn (array $block): array => ['type' => $block['type'], 'fields' => $block['fields']])->values()->all();
+        $blocks = [];
+        foreach ($this->edition->visibleBlocks($entry->published ?? []) as $block) {
+            if (! is_array($block) || ! is_string($block['type'] ?? null) || ! is_array($block['fields'] ?? null)) {
+                continue;
+            }
+
+            $fields = [];
+            foreach ($block['fields'] as $name => $value) {
+                if (is_string($name) && is_string($value)) {
+                    $fields[$name] = $value;
+                }
+            }
+            $blocks[] = ['type' => $block['type'], 'fields' => $fields];
+        }
+
+        return $blocks;
     }
 }
