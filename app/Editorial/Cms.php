@@ -10,7 +10,6 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -38,27 +37,7 @@ class Cms
             'title' => ['required', 'string', 'max:250'],
         ]);
 
-        $prefix = match ($data['kind']) {
-            'article' => 'artigo/',
-            'issue' => 'newsletter/edicoes/',
-            default => 'paginas/',
-        };
-        $key = $prefix.$data['slug'];
-        $language = $data['language'];
-        $route = match (true) {
-            $language === 'pt' => $key,
-            $data['kind'] === 'article' => $key.'/en',
-            default => 'en/'.$key,
-        };
-        $template = $language.':@'.$data['kind'];
-        $draft = $edition->defaults($edition->template($template));
-        $draft['title'] = $data['title'];
-        $draft['blocks'][0]['fields']['f1'] = $data['title'];
-
-        $entry = EditorialEntry::query()->firstOrCreate(['key' => $key, 'language' => $language], [
-            'kind' => $data['kind'], 'route' => $route, 'template' => $template,
-            'draft' => $draft, 'draft_revision' => Str::uuid()->toString(),
-        ]);
+        $entry = $edition->createDraft($data['kind'], $data['language'], $data['slug'], $data['title']);
 
         return to_route('cms.edit', $entry);
     }

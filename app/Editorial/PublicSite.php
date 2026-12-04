@@ -136,7 +136,7 @@ class PublicSite
     }
 
     /** @return array<string, string> */
-    private function summary(EditorialEntry $entry): array
+    public function summary(EditorialEntry $entry): array
     {
         $template = $this->edition->template($entry->template);
         $blocks = $this->edition->visibleBlocks($entry->published ?? []);

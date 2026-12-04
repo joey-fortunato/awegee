@@ -5,9 +5,36 @@ namespace App\Editorial;
 use App\Models\EditorialEntry;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 
 class Edition
 {
+    public function createDraft(string $kind, string $language, string $slug, string $title): EditorialEntry
+    {
+        $prefix = match ($kind) {
+            'article' => 'artigo/',
+            'issue' => 'newsletter/edicoes/',
+            'page' => 'paginas/',
+        };
+        $key = $prefix.$slug;
+        $route = match (true) {
+            $language === 'pt' => $key,
+            $kind === 'article' => $key.'/en',
+            default => 'en/'.$key,
+        };
+        $template = $language.':@'.$kind;
+        $definition = $this->template($template);
+        abort_if($definition === null, 404);
+        $draft = $this->defaults($definition);
+        $draft['title'] = $title;
+        $draft['blocks'][0]['fields']['f1'] = $title;
+
+        return EditorialEntry::query()->firstOrCreate(['key' => $key, 'language' => $language], [
+            'kind' => $kind, 'route' => $route, 'template' => $template,
+            'draft' => $draft, 'draft_revision' => Str::uuid()->toString(),
+        ]);
+    }
+
     /** @var Collection<string, array<string, mixed>>|null */
     private ?Collection $templates = null;
 

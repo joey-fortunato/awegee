@@ -679,6 +679,7 @@ export default function Edit({
                             <div>
                                 <strong>
                                     {{
+                                        created: 'Rascunho criado',
                                         saved: 'Rascunho guardado',
                                         published: 'Publicação',
                                         archived: 'Publicação retirada',

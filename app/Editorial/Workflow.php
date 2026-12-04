@@ -13,7 +13,7 @@ class Workflow
     public function __construct(private Edition $edition) {}
 
     /** @param array<string, mixed> $input */
-    public function save(EditorialEntry $entry, array $input, int $actor, string $event = 'saved'): void
+    public function save(EditorialEntry $entry, array $input, int $actor, string $event = 'saved', ?string $integration = null): void
     {
         $data = Validator::make($input, [
             'revision' => ['required', 'uuid'],
@@ -78,10 +78,10 @@ class Workflow
         $this->compareAndSave($entry, $data['revision'], [
             'draft' => $entry->getAttributes()['draft'],
             'draft_revision' => Str::uuid()->toString(),
-        ], $actor, $event);
+        ], $actor, $event, $integration);
     }
 
-    public function publish(EditorialEntry $entry, string $revision, int $actor): void
+    public function publish(EditorialEntry $entry, string $revision, int $actor, ?string $integration = null): void
     {
         if ($entry->draft_revision !== $revision) {
             throw ValidationException::withMessages(['revision' => 'Esta revisão mudou. Actualize a página antes de publicar.']);
@@ -104,7 +104,7 @@ class Workflow
             'published' => $entry->getRawOriginal('draft'),
             'published_revision' => $revision,
             'published_at' => now(),
-        ], $actor, 'published');
+        ], $actor, 'published', $integration);
     }
 
     public function restore(EditorialEntry $entry, string $revision, string $source, int $actor): void
@@ -128,9 +128,9 @@ class Workflow
     }
 
     /** @param array<string, mixed> $changes */
-    private function compareAndSave(EditorialEntry $entry, string $revision, array $changes, int $actor, string $event): void
+    private function compareAndSave(EditorialEntry $entry, string $revision, array $changes, int $actor, string $event, ?string $integration = null): void
     {
-        DB::transaction(function () use ($entry, $revision, $changes, $actor, $event): void {
+        DB::transaction(function () use ($entry, $revision, $changes, $actor, $event, $integration): void {
             $query = EditorialEntry::query()->whereKey($entry->getKey())->where('draft_revision', $revision);
             if ($event === 'published') {
                 $query->where(fn ($query) => $query->whereNull('published_revision')->orWhere('published_revision', '!=', $revision));
@@ -139,6 +139,7 @@ class Workflow
             if ($query->update($changes)) {
                 DB::table('editorial_revisions')->insert([
                     'entry_id' => $entry->getKey(), 'user_id' => $actor, 'event' => $event,
+                    'integration_id' => $integration,
                     'revision' => $changes['draft_revision'] ?? $revision,
                     'payload' => $changes['draft'] ?? $changes['published'] ?? $entry->getRawOriginal('draft'),
                     'created_at' => now(),
