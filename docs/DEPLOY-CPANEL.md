@@ -91,3 +91,19 @@ php artisan optimize
 ```
 
 Confirme novamente `/up`, a homepage e o acesso ao CMS. Preserve a base de dados, a chave da aplicação e os ficheiros carregados.
+
+## Retomar a instalação após o erro 1071
+
+O erro «Specified key was too long» com o limite de 1000 bytes é compatível com MyISAM. A AWEGEE usa InnoDB para as tabelas novas. Se a primeira migração tiver deixado a tabela `users` criada, a versão corrigida converte a tabela quando necessário, preserva os registos e completa as tabelas em falta. [Limites de índices MySQL](https://dev.mysql.com/doc/refman/8.4/en/innodb-limits.html) · [Limite do MyISAM](https://dev.mysql.com/doc/refman/8.4/en/myisam-storage-engine.html)
+
+Faça uma cópia da base de dados e execute estes comandos na pasta da aplicação, na branch do CMS.
+
+```bash
+git pull --ff-only
+php artisan config:clear
+php artisan migrate --force
+php artisan migrate:status
+php artisan optimize
+```
+
+Continue com o carregamento da estrutura editorial e a criação do administrador, se ainda estiverem pendentes. Preserve a `APP_KEY` existente. Se InnoDB estiver indisponível ou se o servidor voltar a recusar os índices, envie o novo erro ao alojamento e peça InnoDB com suporte a índices `utf8mb4` e formato de linha `DYNAMIC`.
