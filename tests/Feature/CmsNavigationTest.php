@@ -50,6 +50,24 @@ class CmsNavigationTest extends TestCase
         $this->post(route('cms.publish', $entry), ['revision' => $entry->draft_revision])->assertForbidden();
     }
 
+    public function test_content_list_searches_filters_and_paginates_on_the_server(): void
+    {
+        $this->seed();
+        $this->actingAs($this->account('admin'));
+
+        $this->get('/cms/conteudos')->assertInertia(fn (Assert $page) => $page
+            ->has('entries.data', 20)->where('entries.current_page', 1));
+        $this->get('/cms/conteudos?page=2')->assertInertia(fn (Assert $page) => $page
+            ->where('entries.current_page', 2));
+        $this->get('/cms/artigos?language=pt&state=published&sort=title&q=moda-africana')->assertInertia(fn (Assert $page) => $page
+            ->has('entries.data', 1)
+            ->where('entries.data.0.language', 'pt')
+            ->where('entries.data.0.route', 'artigo/moda-africana-no-mundo')
+            ->where('counts.published', 1));
+        $this->get('/cms/artigos?state=draft')->assertInertia(fn (Assert $page) => $page
+            ->has('entries.data', 0)->where('counts.draft', 0));
+    }
+
     private function account(string $role): User
     {
         $user = User::factory()->create();

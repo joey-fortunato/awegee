@@ -66,7 +66,27 @@ export default function Edit({
     const [uploading, setUploading] = useState(false);
     const path = '/cms/conteudos/' + entry.id;
     const areaQuery = area ? '?area=' + area : '';
+    const list = area
+        ? '/cms/' + area
+        : entry.route === '' || entry.route === 'en'
+          ? '/cms/homepage'
+          : entry.route.includes('autores/')
+            ? '/cms/autores'
+            : (
+                  {
+                      article: '/cms/artigos',
+                      category: '/cms/categorias',
+                      issue: '/cms/newsletters',
+                      page: '/cms/paginas',
+                  } as Record<string, string>
+              )[entry.kind] || '/cms/conteudos';
     const global = entry.kind === 'layout';
+    const editorHeading =
+        entry.kind === 'article'
+            ? 'Editar artigo'
+            : entry.kind === 'issue'
+              ? 'Editar newsletter'
+              : 'Editar conteúdo';
     const fields = new Map(
         definitions.map((definition) => [definition.key, definition]),
     );
@@ -200,560 +220,614 @@ export default function Edit({
 
     return (
         <Shell title={entry.draft.title}>
-            <Link
-                className="cms-back"
-                href={area ? '/cms/' + area : '/cms/conteudos'}
-            >
+            <Link className="cms-back" href={list}>
                 ← Voltar à lista
             </Link>
-            <div className="cms-heading">
+            <div className="cms-heading cms-editor-heading">
                 <div>
-                    <p className="cms-kicker">
-                        {entry.language.toUpperCase()} ·{' '}
-                        {entry.published_at
-                            ? entry.draft_revision === entry.published_revision
-                                ? 'Publicado'
-                                : 'Alterações por publicar'
-                            : 'Rascunho'}
-                    </p>
-                    <h1>{entry.draft.title}</h1>
+                    <h1>{editorHeading}</h1>
+                    <p>{entry.draft.title}</p>
                 </div>
-                {other && (
-                    <Link href={'/cms/conteudos/' + other.id + areaQuery}>
-                        Editar {other.language.toUpperCase()} ↗
-                    </Link>
-                )}
             </div>
-            <form onSubmit={save}>
-                <div className="cms-actions">
-                    <button
-                        className="cms-button"
-                        disabled={form.processing || uploading || !form.isDirty}
-                    >
-                        Guardar rascunho
-                    </button>
-                    <a
-                        className="cms-button cms-button-light"
-                        href={path + '/previsualizar'}
-                        target="_blank"
-                        rel="noreferrer"
-                    >
-                        Pré-visualizar revisão guardada ↗
-                    </a>
-                    {canPublish && (
-                        <button
-                            className="cms-button cms-button-publish"
-                            type="button"
-                            onClick={publish}
-                            disabled={
-                                form.processing ||
-                                form.isDirty ||
-                                entry.published_revision ===
-                                    entry.draft_revision
-                            }
-                        >
-                            Publicar
-                        </button>
-                    )}
-                </div>
-                <p className="cms-notice" role="status">
-                    {notice ||
-                        (form.isDirty ? 'Tem alterações por guardar.' : '')}
-                </p>
-                {(publishError || errors.revision || errors.blocks) && (
-                    <p className="cms-error" role="alert">
-                        {publishError || errors.revision || errors.blocks}
-                    </p>
-                )}
-                <details className="cms-panel" open>
-                    <summary>Informação da página</summary>
-                    <div className="cms-panel-body cms-grid">
-                        <label>
-                            Título da página
-                            <input
-                                required
-                                value={form.data.title}
-                                onChange={(e) =>
-                                    form.setData('title', e.target.value)
-                                }
-                            />
-                            {errors.title && <small>{errors.title}</small>}
-                        </label>
-                        {!global && (
+            <form onSubmit={save} className="cms-editor-grid">
+                <div className="cms-editor-content">
+                    <details className="cms-panel" open>
+                        <summary>Informação da página</summary>
+                        <div className="cms-panel-body cms-stack">
                             <label>
-                                Descrição para pesquisa
-                                <textarea
-                                    value={form.data.description}
+                                Título da página
+                                <input
+                                    required
+                                    value={form.data.title}
                                     onChange={(e) =>
-                                        form.setData(
-                                            'description',
-                                            e.target.value,
-                                        )
+                                        form.setData('title', e.target.value)
                                     }
                                 />
-                                {errors.description && (
-                                    <small>{errors.description}</small>
-                                )}
+                                {errors.title && <small>{errors.title}</small>}
                             </label>
-                        )}
-                    </div>
-                </details>
-                {global && area !== 'footer' && (
-                    <details className="cms-panel">
-                        <summary>Ligações adicionais do menu</summary>
-                        <div className="cms-panel-body">
-                            {form.data.menu.map((item, index) => (
-                                <div
-                                    className="cms-grid cms-menu-item"
-                                    key={index}
-                                >
-                                    <label>
-                                        Texto da ligação
-                                        <input
-                                            required
-                                            maxLength={32}
-                                            value={item.label}
-                                            onChange={(event) =>
-                                                changeMenuItem(
-                                                    index,
-                                                    'label',
-                                                    event.target.value,
-                                                )
-                                            }
-                                        />
-                                    </label>
-                                    <label>
-                                        Endereço
-                                        <input
-                                            required
-                                            placeholder="/newsletter"
-                                            value={item.url}
-                                            onChange={(event) =>
-                                                changeMenuItem(
-                                                    index,
-                                                    'url',
-                                                    event.target.value,
-                                                )
-                                            }
-                                        />
-                                        {errors['menu.' + index + '.url'] && (
-                                            <small>
-                                                {
-                                                    errors[
-                                                        'menu.' + index + '.url'
-                                                    ]
+                            {!global && (
+                                <label>
+                                    Descrição para pesquisa
+                                    <textarea
+                                        rows={3}
+                                        value={form.data.description}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'description',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                    {errors.description && (
+                                        <small>{errors.description}</small>
+                                    )}
+                                </label>
+                            )}
+                        </div>
+                    </details>
+                    {global && area !== 'footer' && (
+                        <details className="cms-panel">
+                            <summary>Ligações adicionais do menu</summary>
+                            <div className="cms-panel-body">
+                                {form.data.menu.map((item, index) => (
+                                    <div
+                                        className="cms-grid cms-menu-item"
+                                        key={index}
+                                    >
+                                        <label>
+                                            Texto da ligação
+                                            <input
+                                                required
+                                                maxLength={32}
+                                                value={item.label}
+                                                onChange={(event) =>
+                                                    changeMenuItem(
+                                                        index,
+                                                        'label',
+                                                        event.target.value,
+                                                    )
                                                 }
-                                            </small>
-                                        )}
-                                    </label>
-                                    <label>
-                                        Onde aparece
-                                        <select
-                                            value={item.area}
-                                            onChange={(event) =>
-                                                changeMenuItem(
-                                                    index,
-                                                    'area',
-                                                    event.target.value,
+                                            />
+                                        </label>
+                                        <label>
+                                            Endereço
+                                            <input
+                                                required
+                                                placeholder="/newsletter"
+                                                value={item.url}
+                                                onChange={(event) =>
+                                                    changeMenuItem(
+                                                        index,
+                                                        'url',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                            />
+                                            {errors[
+                                                'menu.' + index + '.url'
+                                            ] && (
+                                                <small>
+                                                    {
+                                                        errors[
+                                                            'menu.' +
+                                                                index +
+                                                                '.url'
+                                                        ]
+                                                    }
+                                                </small>
+                                            )}
+                                        </label>
+                                        <label>
+                                            Onde aparece
+                                            <select
+                                                value={item.area}
+                                                onChange={(event) =>
+                                                    changeMenuItem(
+                                                        index,
+                                                        'area',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                            >
+                                                <option value="both">
+                                                    Computador e telemóvel
+                                                </option>
+                                                <option value="desktop">
+                                                    Computador
+                                                </option>
+                                                <option value="mobile">
+                                                    Telemóvel
+                                                </option>
+                                            </select>
+                                        </label>
+                                        <button
+                                            className="cms-control"
+                                            type="button"
+                                            onClick={() =>
+                                                form.setData(
+                                                    'menu',
+                                                    form.data.menu.filter(
+                                                        (_, position) =>
+                                                            position !== index,
+                                                    ),
                                                 )
                                             }
                                         >
-                                            <option value="both">
-                                                Computador e telemóvel
-                                            </option>
-                                            <option value="desktop">
-                                                Computador
-                                            </option>
-                                            <option value="mobile">
-                                                Telemóvel
-                                            </option>
-                                        </select>
-                                    </label>
+                                            Remover ligação
+                                        </button>
+                                    </div>
+                                ))}
+                                {form.data.menu.length < 6 && (
                                     <button
                                         className="cms-control"
                                         type="button"
                                         onClick={() =>
-                                            form.setData(
-                                                'menu',
-                                                form.data.menu.filter(
-                                                    (_, position) =>
-                                                        position !== index,
-                                                ),
-                                            )
+                                            form.setData('menu', [
+                                                ...form.data.menu,
+                                                {
+                                                    label: '',
+                                                    url: '',
+                                                    area: 'both',
+                                                },
+                                            ])
                                         }
                                     >
-                                        Remover ligação
+                                        Adicionar ligação
                                     </button>
-                                </div>
-                            ))}
-                            {form.data.menu.length < 6 && (
-                                <button
-                                    className="cms-control"
-                                    type="button"
-                                    onClick={() =>
-                                        form.setData('menu', [
-                                            ...form.data.menu,
-                                            {
-                                                label: '',
-                                                url: '',
-                                                area: 'both',
-                                            },
-                                        ])
-                                    }
-                                >
-                                    Adicionar ligação
-                                </button>
-                            )}
-                        </div>
-                    </details>
-                )}
-                <h2>Blocos</h2>
-                {form.data.blocks.map((block, index) => {
-                    const definition = fields.get(block.type);
-                    if (!definition) return null;
-                    return (
-                        <details className="cms-panel" key={block.id}>
-                            <summary>
-                                {definition.name}
-                                {!block.visible && ' · Oculto'}
-                            </summary>
-                            <div className="cms-panel-body">
-                                {!global && (
-                                    <div className="cms-actions">
-                                        <button
-                                            type="button"
-                                            className="cms-control"
-                                            disabled={index === 0}
-                                            onClick={() => move(index, -1)}
-                                        >
-                                            Subir
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="cms-control"
-                                            disabled={
-                                                index ===
-                                                form.data.blocks.length - 1
-                                            }
-                                            onClick={() => move(index, 1)}
-                                        >
-                                            Descer
-                                        </button>
-                                        <label className="cms-checkbox">
-                                            <input
-                                                type="checkbox"
-                                                checked={block.visible}
-                                                onChange={(e) =>
+                                )}
+                            </div>
+                        </details>
+                    )}
+                    <h2>Blocos</h2>
+                    {form.data.blocks.map((block, index) => {
+                        const definition = fields.get(block.type);
+                        if (!definition) return null;
+                        return (
+                            <details className="cms-panel" key={block.id}>
+                                <summary>
+                                    {definition.name}
+                                    {!block.visible && ' · Oculto'}
+                                </summary>
+                                <div className="cms-panel-body">
+                                    {!global && (
+                                        <div className="cms-actions">
+                                            <button
+                                                type="button"
+                                                className="cms-control"
+                                                disabled={index === 0}
+                                                onClick={() => move(index, -1)}
+                                            >
+                                                Subir
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="cms-control"
+                                                disabled={
+                                                    index ===
+                                                    form.data.blocks.length - 1
+                                                }
+                                                onClick={() => move(index, 1)}
+                                            >
+                                                Descer
+                                            </button>
+                                            <label className="cms-checkbox">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={block.visible}
+                                                    onChange={(e) =>
+                                                        updateBlock(
+                                                            block.id,
+                                                            (current) => ({
+                                                                ...current,
+                                                                visible:
+                                                                    e.target
+                                                                        .checked,
+                                                            }),
+                                                        )
+                                                    }
+                                                />{' '}
+                                                Visível no site
+                                            </label>
+                                            <button
+                                                type="button"
+                                                className="cms-control"
+                                                onClick={() =>
+                                                    form.setData(
+                                                        'blocks',
+                                                        form.data.blocks.filter(
+                                                            (item) =>
+                                                                item.id !==
+                                                                block.id,
+                                                        ),
+                                                    )
+                                                }
+                                                disabled={
+                                                    form.data.blocks.length <= 1
+                                                }
+                                            >
+                                                Remover bloco
+                                            </button>
+                                        </div>
+                                    )}
+                                    <div className="cms-grid">
+                                        {Object.entries(definition.fields).map(
+                                            ([key, field]) => {
+                                                const value =
+                                                    block.fields[key] || '';
+                                                const change = (
+                                                    event: ChangeEvent<
+                                                        | HTMLInputElement
+                                                        | HTMLTextAreaElement
+                                                        | HTMLSelectElement
+                                                    >,
+                                                ) => {
+                                                    const next =
+                                                        event.target.value;
                                                     updateBlock(
                                                         block.id,
                                                         (current) => ({
                                                             ...current,
-                                                            visible:
-                                                                e.target
-                                                                    .checked,
+                                                            fields: {
+                                                                ...current.fields,
+                                                                [key]: next,
+                                                            },
                                                         }),
-                                                    )
-                                                }
-                                            />{' '}
-                                            Visível no site
-                                        </label>
-                                        <button
-                                            type="button"
-                                            className="cms-control"
-                                            onClick={() =>
-                                                form.setData(
-                                                    'blocks',
-                                                    form.data.blocks.filter(
-                                                        (item) =>
-                                                            item.id !==
-                                                            block.id,
-                                                    ),
-                                                )
-                                            }
-                                            disabled={
-                                                form.data.blocks.length <= 1
-                                            }
-                                        >
-                                            Remover bloco
-                                        </button>
-                                    </div>
-                                )}
-                                <div className="cms-grid">
-                                    {Object.entries(definition.fields).map(
-                                        ([key, field]) => {
-                                            const value =
-                                                block.fields[key] || '';
-                                            const change = (
-                                                event: ChangeEvent<
-                                                    | HTMLInputElement
-                                                    | HTMLTextAreaElement
-                                                    | HTMLSelectElement
-                                                >,
-                                            ) => {
-                                                const next = event.target.value;
-                                                updateBlock(
-                                                    block.id,
-                                                    (current) => ({
-                                                        ...current,
-                                                        fields: {
-                                                            ...current.fields,
-                                                            [key]: next,
-                                                        },
-                                                    }),
-                                                );
-                                            };
-                                            const error =
-                                                errors[
-                                                    'blocks.' +
-                                                        index +
-                                                        '.fields.' +
-                                                        key
-                                                ];
-                                            return (
-                                                <div
-                                                    key={key}
-                                                    className={
-                                                        field.type === 'long'
-                                                            ? 'cms-wide'
-                                                            : undefined
-                                                    }
-                                                >
-                                                    <label>
-                                                        {field.label}
-                                                        {field.options ? (
-                                                            <select
-                                                                value={value}
-                                                                onChange={
-                                                                    change
-                                                                }
-                                                            >
-                                                                {field.options.map(
-                                                                    (
-                                                                        option,
-                                                                    ) => (
-                                                                        <option
-                                                                            key={
-                                                                                option
-                                                                            }
-                                                                        >
-                                                                            {
-                                                                                option
-                                                                            }
-                                                                        </option>
-                                                                    ),
-                                                                )}
-                                                            </select>
-                                                        ) : field.type ===
-                                                          'long' ? (
-                                                            <textarea
-                                                                rows={5}
-                                                                value={value}
-                                                                onChange={
-                                                                    change
-                                                                }
-                                                            />
-                                                        ) : (
-                                                            <input
-                                                                value={value}
-                                                                onChange={
-                                                                    change
-                                                                }
-                                                            />
-                                                        )}
-                                                    </label>
-                                                    {field.type === 'image' && (
-                                                        <>
-                                                            {value && (
-                                                                <img
-                                                                    className="cms-image-preview"
-                                                                    src={value}
-                                                                    alt=""
-                                                                    loading="lazy"
+                                                    );
+                                                };
+                                                const error =
+                                                    errors[
+                                                        'blocks.' +
+                                                            index +
+                                                            '.fields.' +
+                                                            key
+                                                    ];
+                                                return (
+                                                    <div
+                                                        key={key}
+                                                        className={
+                                                            field.type ===
+                                                            'long'
+                                                                ? 'cms-wide'
+                                                                : undefined
+                                                        }
+                                                    >
+                                                        <label>
+                                                            {field.label}
+                                                            {field.options ? (
+                                                                <select
+                                                                    value={
+                                                                        value
+                                                                    }
+                                                                    onChange={
+                                                                        change
+                                                                    }
+                                                                >
+                                                                    {field.options.map(
+                                                                        (
+                                                                            option,
+                                                                        ) => (
+                                                                            <option
+                                                                                key={
+                                                                                    option
+                                                                                }
+                                                                            >
+                                                                                {
+                                                                                    option
+                                                                                }
+                                                                            </option>
+                                                                        ),
+                                                                    )}
+                                                                </select>
+                                                            ) : field.type ===
+                                                              'long' ? (
+                                                                <textarea
+                                                                    rows={5}
+                                                                    value={
+                                                                        value
+                                                                    }
+                                                                    onChange={
+                                                                        change
+                                                                    }
+                                                                />
+                                                            ) : (
+                                                                <input
+                                                                    value={
+                                                                        value
+                                                                    }
+                                                                    onChange={
+                                                                        change
+                                                                    }
                                                                 />
                                                             )}
-                                                            <MediaPicker
-                                                                onSelect={(
-                                                                    asset,
-                                                                ) =>
-                                                                    updateBlock(
-                                                                        block.id,
-                                                                        (
-                                                                            current,
-                                                                        ) => {
-                                                                            const altKey =
-                                                                                'f' +
-                                                                                (Number(
-                                                                                    key.slice(
-                                                                                        1,
-                                                                                    ),
-                                                                                ) +
-                                                                                    1);
-                                                                            const hasAlt =
-                                                                                /texto alternativo|descrição da imagem|alt text/i.test(
-                                                                                    definition
-                                                                                        .fields[
-                                                                                        altKey
-                                                                                    ]
-                                                                                        ?.label ??
-                                                                                        '',
-                                                                                );
-                                                                            return {
-                                                                                ...current,
-                                                                                fields: {
-                                                                                    ...current.fields,
-                                                                                    [key]: asset.url,
-                                                                                    ...(hasAlt
-                                                                                        ? {
-                                                                                              [altKey]:
-                                                                                                  asset.alt,
-                                                                                          }
-                                                                                        : {}),
-                                                                                },
-                                                                            };
-                                                                        },
-                                                                    )
-                                                                }
-                                                            />
-                                                            <label className="cms-upload">
-                                                                Carregar imagem
-                                                                <input
-                                                                    type="file"
-                                                                    accept="image/jpeg,image/png,image/webp,image/avif"
-                                                                    onChange={(
-                                                                        event,
+                                                        </label>
+                                                        {field.type ===
+                                                            'image' && (
+                                                            <>
+                                                                {value && (
+                                                                    <img
+                                                                        className="cms-image-preview"
+                                                                        src={
+                                                                            value
+                                                                        }
+                                                                        alt=""
+                                                                        loading="lazy"
+                                                                    />
+                                                                )}
+                                                                <MediaPicker
+                                                                    onSelect={(
+                                                                        asset,
                                                                     ) =>
-                                                                        void upload(
-                                                                            event,
+                                                                        updateBlock(
                                                                             block.id,
-                                                                            key,
+                                                                            (
+                                                                                current,
+                                                                            ) => {
+                                                                                const altKey =
+                                                                                    'f' +
+                                                                                    (Number(
+                                                                                        key.slice(
+                                                                                            1,
+                                                                                        ),
+                                                                                    ) +
+                                                                                        1);
+                                                                                const hasAlt =
+                                                                                    /texto alternativo|descrição da imagem|alt text/i.test(
+                                                                                        definition
+                                                                                            .fields[
+                                                                                            altKey
+                                                                                        ]
+                                                                                            ?.label ??
+                                                                                            '',
+                                                                                    );
+                                                                                return {
+                                                                                    ...current,
+                                                                                    fields: {
+                                                                                        ...current.fields,
+                                                                                        [key]: asset.url,
+                                                                                        ...(hasAlt
+                                                                                            ? {
+                                                                                                  [altKey]:
+                                                                                                      asset.alt,
+                                                                                              }
+                                                                                            : {}),
+                                                                                    },
+                                                                                };
+                                                                            },
                                                                         )
                                                                     }
-                                                                    disabled={
-                                                                        uploading
-                                                                    }
                                                                 />
-                                                            </label>
-                                                        </>
-                                                    )}
-                                                    {error && (
-                                                        <small className="cms-error">
-                                                            {error}
-                                                        </small>
-                                                    )}
-                                                </div>
-                                            );
-                                        },
-                                    )}
+                                                                <label className="cms-upload">
+                                                                    Carregar
+                                                                    imagem
+                                                                    <input
+                                                                        type="file"
+                                                                        accept="image/jpeg,image/png,image/webp,image/avif"
+                                                                        onChange={(
+                                                                            event,
+                                                                        ) =>
+                                                                            void upload(
+                                                                                event,
+                                                                                block.id,
+                                                                                key,
+                                                                            )
+                                                                        }
+                                                                        disabled={
+                                                                            uploading
+                                                                        }
+                                                                    />
+                                                                </label>
+                                                            </>
+                                                        )}
+                                                        {error && (
+                                                            <small className="cms-error">
+                                                                {error}
+                                                            </small>
+                                                        )}
+                                                    </div>
+                                                );
+                                            },
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
-                        </details>
-                    );
-                })}
-                {!global && available.length > 0 && (
-                    <label className="cms-add">
-                        Adicionar bloco
-                        <select
-                            value=""
-                            onChange={(e) => {
-                                const definition = fields.get(e.target.value);
-                                if (definition) add(definition);
-                            }}
-                        >
-                            <option value="">Escolher um bloco</option>
-                            {available.map((definition) => (
-                                <option
-                                    key={definition.key}
-                                    value={definition.key}
-                                >
-                                    {definition.name}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                )}
-            </form>
-            <section>
-                <div className="cms-heading">
-                    <h2>Histórico de revisões</h2>
+                            </details>
+                        );
+                    })}
+                    {!global && available.length > 0 && (
+                        <label className="cms-add">
+                            Adicionar bloco
+                            <select
+                                value=""
+                                onChange={(e) => {
+                                    const definition = fields.get(
+                                        e.target.value,
+                                    );
+                                    if (definition) add(definition);
+                                }}
+                            >
+                                <option value="">Escolher um bloco</option>
+                                {available.map((definition) => (
+                                    <option
+                                        key={definition.key}
+                                        value={definition.key}
+                                    >
+                                        {definition.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
                 </div>
-                {history.length === 0 && (
-                    <p>Ainda não existem revisões guardadas.</p>
-                )}
-                <ul className="cms-list">
-                    {history.map((item) => (
-                        <li key={item.id}>
-                            <div>
-                                <strong>
-                                    {{
-                                        created: 'Rascunho criado',
-                                        saved: 'Rascunho guardado',
-                                        published: 'Publicação',
-                                        archived: 'Publicação retirada',
-                                        restored: 'Revisão restaurada',
-                                    }[item.event] ?? item.event}
-                                </strong>
-                                <small>
-                                    {item.name ?? 'Sistema'} · {item.created_at}
-                                </small>
-                            </div>
+                <aside
+                    className="cms-editor-aside"
+                    aria-labelledby="cms-publication-title"
+                >
+                    <h2 id="cms-publication-title">Publicação</h2>
+                    <dl className="cms-document-status">
+                        <div>
+                            <dt>Estado</dt>
+                            <dd>
+                                {entry.published_at
+                                    ? entry.draft_revision ===
+                                      entry.published_revision
+                                        ? 'Publicado'
+                                        : 'Alterações por publicar'
+                                    : 'Rascunho'}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Idioma</dt>
+                            <dd>
+                                {entry.language === 'pt'
+                                    ? 'Português'
+                                    : 'Inglês'}
+                            </dd>
+                        </div>
+                    </dl>
+                    {entry.published_at && !global && (
+                        <a
+                            className="cms-editor-link"
+                            href={'/' + entry.route}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            Ver publicação ↗
+                        </a>
+                    )}
+                    {other && (
+                        <Link
+                            className="cms-editor-link"
+                            href={'/cms/conteudos/' + other.id + areaQuery}
+                        >
+                            Editar versão {other.language.toUpperCase()} ↗
+                        </Link>
+                    )}
+                    <div className="cms-publication-actions">
+                        <button
+                            className="cms-button"
+                            disabled={
+                                form.processing || uploading || !form.isDirty
+                            }
+                        >
+                            Guardar rascunho
+                        </button>
+                        <a
+                            className="cms-button cms-button-light"
+                            href={path + '/previsualizar'}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            Pré-visualizar ↗
+                        </a>
+                        {canPublish && (
+                            <button
+                                className="cms-button cms-button-publish"
+                                type="button"
+                                onClick={publish}
+                                disabled={
+                                    form.processing ||
+                                    form.isDirty ||
+                                    entry.published_revision ===
+                                        entry.draft_revision
+                                }
+                            >
+                                Publicar
+                            </button>
+                        )}
+                    </div>
+                    <p className="cms-notice" role="status">
+                        {notice ||
+                            (form.isDirty ? 'Tem alterações por guardar.' : '')}
+                    </p>
+                    {(publishError || errors.revision || errors.blocks) && (
+                        <p className="cms-error" role="alert">
+                            {publishError || errors.revision || errors.blocks}
+                        </p>
+                    )}
+                </aside>
+            </form>
+            <details className="cms-panel cms-editor-history">
+                <summary>Histórico de revisões</summary>
+                <div className="cms-panel-body">
+                    {history.length === 0 && (
+                        <p>Ainda não existem revisões guardadas.</p>
+                    )}
+                    <ul className="cms-list">
+                        {history.map((item) => (
+                            <li key={item.id}>
+                                <div>
+                                    <strong>
+                                        {{
+                                            created: 'Rascunho criado',
+                                            saved: 'Rascunho guardado',
+                                            published: 'Publicação',
+                                            archived: 'Publicação retirada',
+                                            restored: 'Revisão restaurada',
+                                        }[item.event] ?? item.event}
+                                    </strong>
+                                    <small>
+                                        {item.name ?? 'Sistema'} ·{' '}
+                                        {item.created_at}
+                                    </small>
+                                </div>
+                                <button
+                                    className="cms-control"
+                                    type="button"
+                                    disabled={
+                                        form.isDirty ||
+                                        item.revision === entry.draft_revision
+                                    }
+                                    onClick={() =>
+                                        router.post(
+                                            path + '/restaurar' + areaQuery,
+                                            {
+                                                revision: entry.draft_revision,
+                                                source: item.revision,
+                                            },
+                                            {
+                                                preserveState: false,
+                                                preserveScroll: true,
+                                            },
+                                        )
+                                    }
+                                >
+                                    Restaurar como rascunho
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                    {canPublish &&
+                        !global &&
+                        entry.route !== '' &&
+                        entry.route !== 'en' &&
+                        entry.published_at && (
                             <button
                                 className="cms-control"
                                 type="button"
-                                disabled={
-                                    form.isDirty ||
-                                    item.revision === entry.draft_revision
-                                }
-                                onClick={() =>
-                                    router.post(
-                                        path + '/restaurar' + areaQuery,
-                                        {
-                                            revision: entry.draft_revision,
-                                            source: item.revision,
-                                        },
-                                        {
-                                            preserveState: false,
-                                            preserveScroll: true,
-                                        },
-                                    )
-                                }
+                                disabled={form.isDirty}
+                                onClick={() => {
+                                    if (
+                                        window.confirm(
+                                            'Retirar esta versão do site público? Pode voltar a publicá-la mais tarde.',
+                                        )
+                                    ) {
+                                        router.post(
+                                            path + '/arquivar',
+                                            { revision: entry.draft_revision },
+                                            { preserveState: false },
+                                        );
+                                    }
+                                }}
                             >
-                                Restaurar como rascunho
+                                Retirar do site
                             </button>
-                        </li>
-                    ))}
-                </ul>
-                {canPublish &&
-                    !global &&
-                    entry.route !== '' &&
-                    entry.route !== 'en' &&
-                    entry.published_at && (
-                        <button
-                            className="cms-control"
-                            type="button"
-                            disabled={form.isDirty}
-                            onClick={() => {
-                                if (
-                                    window.confirm(
-                                        'Retirar esta versão do site público? Pode voltar a publicá-la mais tarde.',
-                                    )
-                                ) {
-                                    router.post(
-                                        path + '/arquivar',
-                                        { revision: entry.draft_revision },
-                                        { preserveState: false },
-                                    );
-                                }
-                            }}
-                        >
-                            Retirar do site
-                        </button>
+                        )}
+                    {errors.revision && (
+                        <p role="alert" className="cms-error">
+                            {errors.revision}
+                        </p>
                     )}
-                {errors.revision && (
-                    <p role="alert" className="cms-error">
-                        {errors.revision}
-                    </p>
-                )}
-            </section>
+                </div>
+            </details>
         </Shell>
     );
 }

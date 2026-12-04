@@ -1,5 +1,6 @@
-import { Link, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Plus, Search, X } from 'lucide-react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import Shell from '@/layouts/cms-layout';
 
@@ -11,47 +12,92 @@ type Entry = {
     language: string;
     published: boolean;
     pending: boolean;
+    updated: string | null;
 };
+type Filters = {
+    q: string;
+    language: string;
+    kind: string;
+    state: string;
+    sort: string;
+};
+type Page = {
+    data: Entry[];
+    current_page: number;
+    last_page: number;
+    total: number;
+    prev_page_url: string | null;
+    next_page_url: string | null;
+};
+
 const kinds: Record<string, string> = {
-    article: 'Artigos',
-    category: 'Categorias',
-    layout: 'Cabeçalho e rodapé',
-    issue: 'Edições da newsletter',
-    page: 'Páginas',
+    article: 'Artigo',
+    category: 'Categoria',
+    layout: 'Estrutura global',
+    issue: 'Newsletter',
+    page: 'Página',
 };
+const states = [
+    { id: '', key: 'all', label: 'Todos' },
+    { id: 'published', key: 'published', label: 'Publicados' },
+    { id: 'draft', key: 'draft', label: 'Rascunhos' },
+    { id: 'pending', key: 'pending', label: 'Alterações por publicar' },
+];
+const date = new Intl.DateTimeFormat('pt-PT', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+});
 
 export default function Index({
     entries,
     title,
     section,
+    filters,
+    counts,
 }: {
-    entries: Entry[];
+    entries: Page;
     title: string;
     section: string;
+    filters: Filters;
+    counts: Record<string, number>;
 }) {
-    const [query, setQuery] = useState('');
-    const [kind, setKind] = useState('');
-    const [language, setLanguage] = useState('');
+    const path = usePage().url.split('?')[0];
+    const dialog = useRef<HTMLDialogElement>(null);
+    const [query, setQuery] = useState(filters.q);
     const createKind = (
         { articles: 'article', issues: 'issue', pages: 'page' } as Record<
             string,
             string
         >
     )[section];
+    const createLabel =
+        (
+            {
+                article: 'Novo artigo',
+                issue: 'Nova newsletter',
+                page: 'Nova página',
+            } as Record<string, string>
+        )[createKind] || 'Novo conteúdo';
     const form = useForm({
         title: '',
         slug: '',
         kind: createKind || 'article',
         language: 'pt',
     });
-    const visible = entries.filter(
-        (entry) =>
-            (!kind || kind === entry.kind) &&
-            (!language || language === entry.language) &&
-            (entry.title + ' ' + entry.route)
-                .toLocaleLowerCase()
-                .includes(query.trim().toLocaleLowerCase()),
-    );
+    const showType = section === '';
+    const showCreate = showType || Boolean(createKind);
+
+    function filter(next: Partial<Filters>) {
+        const values = { ...filters, ...next };
+        router.get(
+            path,
+            Object.fromEntries(
+                Object.entries(values).filter(([, value]) => value !== ''),
+            ),
+            { preserveScroll: true },
+        );
+    }
 
     function create(event: FormEvent) {
         event.preventDefault();
@@ -60,17 +106,51 @@ export default function Index({
 
     return (
         <Shell title={title}>
-            <div className="cms-heading">
-                <div>
-                    <p className="cms-kicker">Gestão editorial</p>
-                    <h1>{title}</h1>
-                </div>
+            <div className="cms-heading cms-index-heading">
+                <h1>{title}</h1>
+                {showCreate && (
+                    <button
+                        className="cms-button cms-with-icon"
+                        type="button"
+                        onClick={() => dialog.current?.showModal()}
+                    >
+                        <Plus aria-hidden="true" />
+                        {createLabel}
+                    </button>
+                )}
             </div>
-            {(!section || createKind) && (
-                <details className="cms-panel">
-                    <summary>Criar conteúdo</summary>
-                    <form className="cms-grid cms-panel-body" onSubmit={create}>
-                        {!createKind && (
+            {showCreate && (
+                <dialog
+                    ref={dialog}
+                    className="cms-media-dialog cms-create-dialog"
+                    aria-labelledby="cms-create-title"
+                >
+                    <div className="cms-heading">
+                        <h2 id="cms-create-title">{createLabel}</h2>
+                        <button
+                            className="cms-control cms-with-icon"
+                            type="button"
+                            aria-label="Fechar"
+                            onClick={() => dialog.current?.close()}
+                        >
+                            <X aria-hidden="true" />
+                        </button>
+                    </div>
+                    <form className="cms-stack" onSubmit={create}>
+                        <label>
+                            Título
+                            <input
+                                required
+                                value={form.data.title}
+                                onChange={(e) =>
+                                    form.setData('title', e.target.value)
+                                }
+                            />
+                            {form.errors.title && (
+                                <small>{form.errors.title}</small>
+                            )}
+                        </label>
+                        {showType && (
                             <label>
                                 Tipo
                                 <select
@@ -80,9 +160,7 @@ export default function Index({
                                     }
                                 >
                                     <option value="article">Artigo</option>
-                                    <option value="issue">
-                                        Edição da newsletter
-                                    </option>
+                                    <option value="issue">Newsletter</option>
                                     <option value="page">Página</option>
                                 </select>
                             </label>
@@ -98,19 +176,6 @@ export default function Index({
                                 <option value="pt">Português</option>
                                 <option value="en">Inglês</option>
                             </select>
-                        </label>
-                        <label>
-                            Título
-                            <input
-                                required
-                                value={form.data.title}
-                                onChange={(e) =>
-                                    form.setData('title', e.target.value)
-                                }
-                            />
-                            {form.errors.title && (
-                                <small>{form.errors.title}</small>
-                            )}
                         </label>
                         <label>
                             Identificador na URL
@@ -138,81 +203,224 @@ export default function Index({
                             Criar rascunho
                         </button>
                     </form>
-                </details>
+                </dialog>
             )}
-            <div className="cms-grid cms-filters">
-                <label>
-                    Pesquisar
+            <nav className="cms-state-filters" aria-label="Filtrar por estado">
+                {states.map((state) =>
+                    state.id === filters.state ||
+                    counts[state.key] ||
+                    state.id === '' ? (
+                        <button
+                            key={state.key}
+                            type="button"
+                            aria-pressed={filters.state === state.id}
+                            onClick={() => filter({ state: state.id })}
+                        >
+                            {state.label}
+                            <span>{counts[state.key]}</span>
+                        </button>
+                    ) : null,
+                )}
+            </nav>
+            <div className="cms-list-toolbar">
+                <form
+                    className="cms-list-search"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        filter({ q: query.trim() });
+                    }}
+                >
+                    <label className="sr-only" htmlFor="cms-search">
+                        Pesquisar pelo título ou endereço
+                    </label>
                     <input
+                        id="cms-search"
                         type="search"
                         placeholder="Título ou endereço"
+                        maxLength={160}
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
                     />
-                </label>
-                <label>
-                    Tipo
+                    <button className="cms-control cms-with-icon">
+                        <Search aria-hidden="true" />
+                        Pesquisar
+                    </button>
+                </form>
+                <div className="cms-list-options">
+                    {showType && (
+                        <select
+                            aria-label="Tipo de conteúdo"
+                            value={filters.kind}
+                            onChange={(e) => filter({ kind: e.target.value })}
+                        >
+                            <option value="">Todos os tipos</option>
+                            {Object.entries(kinds).map(([key, label]) => (
+                                <option key={key} value={key}>
+                                    {label}
+                                </option>
+                            ))}
+                        </select>
+                    )}
                     <select
-                        value={kind}
-                        onChange={(event) => setKind(event.target.value)}
+                        aria-label="Idioma"
+                        value={filters.language}
+                        onChange={(e) => filter({ language: e.target.value })}
                     >
-                        <option value="">Todos</option>
-                        {Object.entries(kinds).map(([value, label]) => (
-                            <option key={value} value={value}>
-                                {label}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-                <label>
-                    Idioma
-                    <select
-                        value={language}
-                        onChange={(event) => setLanguage(event.target.value)}
-                    >
-                        <option value="">Todos</option>
+                        <option value="">Todos os idiomas</option>
                         <option value="pt">Português</option>
                         <option value="en">Inglês</option>
                     </select>
-                </label>
+                    <select
+                        aria-label="Ordenação"
+                        value={filters.sort}
+                        onChange={(e) => filter({ sort: e.target.value })}
+                    >
+                        <option value="updated">Alterados recentemente</option>
+                        <option value="title">Título, A a Z</option>
+                    </select>
+                </div>
             </div>
-            <ul className="cms-list">
-                {visible.map((entry) => (
-                    <li key={entry.id}>
-                        <div>
-                            <small>
-                                {kinds[entry.kind]} ·{' '}
-                                {entry.language.toUpperCase()}
-                            </small>
+            <div
+                className="cms-table-wrap"
+                role="region"
+                aria-label={title}
+                tabIndex={0}
+            >
+                <table className="cms-table cms-content-table" role="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Título</th>
+                            {showType && <th scope="col">Tipo</th>}
+                            <th scope="col">Idioma</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Última alteração</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {entries.data.map((entry) => {
+                            const entryPath = '/cms/conteudos/' + entry.id;
+                            const edit =
+                                entryPath +
+                                (section === 'header' || section === 'footer'
+                                    ? '?area=' + section
+                                    : '');
+                            return (
+                                <tr key={entry.id}>
+                                    <td data-label="Título">
+                                        <Link
+                                            href={edit}
+                                            className="cms-entry-title"
+                                        >
+                                            {entry.title}
+                                        </Link>
+                                        <small>
+                                            {entry.kind === 'layout'
+                                                ? 'Aplicado às páginas deste idioma'
+                                                : '/' + entry.route}
+                                        </small>
+                                        <div className="cms-row-actions">
+                                            <Link
+                                                href={edit}
+                                                aria-label={
+                                                    'Editar ' + entry.title
+                                                }
+                                            >
+                                                Editar
+                                            </Link>
+                                            <a
+                                                href={
+                                                    entryPath + '/previsualizar'
+                                                }
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                aria-label={
+                                                    'Pré-visualizar ' +
+                                                    entry.title
+                                                }
+                                            >
+                                                Pré-visualizar ↗
+                                            </a>
+                                        </div>
+                                    </td>
+                                    {showType && (
+                                        <td data-label="Tipo">
+                                            {kinds[entry.kind]}
+                                        </td>
+                                    )}
+                                    <td data-label="Idioma">
+                                        {entry.language.toUpperCase()}
+                                    </td>
+                                    <td data-label="Estado">
+                                        <span
+                                            className="cms-status"
+                                            data-state={
+                                                !entry.published
+                                                    ? 'draft'
+                                                    : entry.pending
+                                                      ? 'pending'
+                                                      : 'published'
+                                            }
+                                        >
+                                            {!entry.published
+                                                ? 'Rascunho'
+                                                : entry.pending
+                                                  ? 'Alterações por publicar'
+                                                  : 'Publicado'}
+                                        </span>
+                                    </td>
+                                    <td data-label="Última alteração">
+                                        {entry.updated ? (
+                                            <time dateTime={entry.updated}>
+                                                {date.format(
+                                                    new Date(entry.updated),
+                                                )}
+                                            </time>
+                                        ) : (
+                                            '—'
+                                        )}
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                        {!entries.data.length && (
+                            <tr>
+                                <td colSpan={showType ? 5 : 4}>
+                                    Nenhum conteúdo corresponde aos filtros.
+                                </td>
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
+            </div>
+            <div className="cms-list-pagination">
+                <p>
+                    {entries.total}{' '}
+                    {entries.total === 1 ? 'resultado' : 'resultados'}
+                </p>
+                {entries.last_page > 1 && (
+                    <nav aria-label="Paginação" className="cms-actions">
+                        {entries.prev_page_url && (
                             <Link
-                                href={
-                                    '/cms/conteudos/' +
-                                    entry.id +
-                                    (section === 'header' ||
-                                    section === 'footer'
-                                        ? '?area=' + section
-                                        : '')
-                                }
+                                className="cms-control"
+                                href={entries.prev_page_url}
                             >
-                                {entry.title}
+                                Anterior
                             </Link>
-                            <small>
-                                {entry.kind === 'layout'
-                                    ? 'Aplicado às páginas deste idioma'
-                                    : '/' + entry.route}
-                            </small>
-                        </div>
-                        <span className="cms-status">
-                            {entry.published
-                                ? entry.pending
-                                    ? 'Alterações por publicar'
-                                    : 'Publicado'
-                                : 'Rascunho'}
+                        )}
+                        <span>
+                            Página {entries.current_page} de {entries.last_page}
                         </span>
-                    </li>
-                ))}
-            </ul>
-            {!visible.length && <p>Nenhum conteúdo corresponde aos filtros.</p>}
+                        {entries.next_page_url && (
+                            <Link
+                                className="cms-control"
+                                href={entries.next_page_url}
+                            >
+                                Seguinte
+                            </Link>
+                        )}
+                    </nav>
+                )}
+            </div>
         </Shell>
     );
 }

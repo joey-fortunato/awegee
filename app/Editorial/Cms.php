@@ -16,9 +16,9 @@ use Inertia\Response as InertiaResponse;
 
 class Cms
 {
-    public function index(string $section = ''): InertiaResponse
+    public function index(Request $request, string $section = ''): InertiaResponse
     {
-        $entries = EditorialEntry::query()->orderBy('kind')->orderBy('route');
+        $entries = EditorialEntry::query();
         $title = match ($section) {
             'articles' => 'Artigos', 'categories' => 'Categorias', 'authors' => 'Autores',
             'homepage' => 'Homepage', 'pages' => 'Páginas', 'issues' => 'Newsletters',
@@ -40,14 +40,53 @@ class Cms
             $entries->where('kind', '!=', 'layout');
         }
 
+        $parameters = $request->validate([
+            'q' => ['nullable', 'string', 'max:160'],
+            'language' => ['nullable', Rule::in(['pt', 'en'])],
+            'kind' => ['nullable', Rule::in(['article', 'category', 'issue', 'layout', 'page'])],
+            'state' => ['nullable', Rule::in(['published', 'draft', 'pending'])],
+            'sort' => ['nullable', Rule::in(['updated', 'title'])],
+        ]);
+        $filters = ['q' => '', 'language' => '', 'kind' => '', 'state' => '', 'sort' => 'updated', ...array_filter($parameters)];
+        if ($filters['language'] !== '') {
+            $entries->where('language', $filters['language']);
+        }
+        if ($section === '' && $filters['kind'] !== '') {
+            $entries->where('kind', $filters['kind']);
+        }
+        if ($filters['q'] !== '') {
+            $needle = '%'.$filters['q'].'%';
+            $entries->where(fn ($query) => $query->whereLike('draft->title', $needle)->orWhereLike('route', $needle));
+        }
+        $counts = [
+            'all' => (clone $entries)->count(),
+            'published' => (clone $entries)->whereNotNull('published_at')->count(),
+            'draft' => (clone $entries)->whereNull('published_at')->count(),
+            'pending' => (clone $entries)->whereNotNull('published_at')->whereColumn('draft_revision', '!=', 'published_revision')->count(),
+        ];
+        match ($filters['state']) {
+            'published' => $entries->whereNotNull('published_at'),
+            'draft' => $entries->whereNull('published_at'),
+            'pending' => $entries->whereNotNull('published_at')->whereColumn('draft_revision', '!=', 'published_revision'),
+            default => null,
+        };
+        if ($filters['sort'] === 'title') {
+            $entries->orderBy('draft->title');
+        } else {
+            $entries->latest('updated_at');
+        }
+
         return Inertia::render('cms/index', [
             'section' => $section,
             'title' => $title,
-            'entries' => $entries->get()
-                ->map(fn (EditorialEntry $entry): array => [
+            'filters' => $filters,
+            'counts' => $counts,
+            'entries' => $entries->orderBy('route')->paginate(20)->withQueryString()
+                ->through(fn (EditorialEntry $entry): array => [
                     'id' => $entry->id, 'title' => $entry->draft['title'], 'route' => $entry->route,
                     'kind' => $entry->kind, 'language' => $entry->language, 'published' => $entry->published_at !== null,
                     'pending' => $entry->draft_revision !== $entry->published_revision,
+                    'updated' => $entry->updated_at?->toISOString(),
                 ]),
         ]);
     }
