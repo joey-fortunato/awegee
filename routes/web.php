@@ -34,7 +34,7 @@ Route::get('/media-cms/{file}', function (string $file) {
     return $disk->response($path, headers: ['X-Content-Type-Options' => 'nosniff']);
 })->where('file', '[a-zA-Z0-9]+\.(?:jpg|jpeg|png|webp|avif)')->name('editorial.media');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware('auth')->group(function () {
     Route::get('dashboard', function () {
         return Gate::allows('awegee-edit')
             ? to_route('cms.index')
@@ -44,13 +44,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 require __DIR__.'/settings.php';
 
-Route::prefix('cms')->name('cms.')->middleware(['auth', 'verified', 'can:awegee-edit'])->group(function () {
+Route::prefix('cms')->name('cms.')->middleware(['auth', 'can:awegee-edit'])->group(function () {
     Route::get('/', [Navigation::class, 'overview'])->name('index');
     Route::get('/conteudos', [Cms::class, 'index']);
     foreach (['artigos' => 'articles', 'categorias' => 'categories', 'autores' => 'authors', 'homepage' => 'homepage', 'paginas' => 'pages', 'newsletters' => 'issues', 'header' => 'header', 'footer' => 'footer'] as $path => $section) {
         Route::get('/'.$path, [Cms::class, 'index'])->defaults('section', $section);
     }
-    Route::get('/utilizadores', [Navigation::class, 'users']);
+    Route::get('/utilizadores', [Navigation::class, 'users'])->name('users');
+    Route::post('/utilizadores', [Navigation::class, 'storeUser'])->middleware('can:awegee-admin')->name('users.store');
     Route::get('/actividade', [Navigation::class, 'activity']);
     Route::get('/configuracoes', [Navigation::class, 'settings']);
     Route::post('/conteudos', [Cms::class, 'create'])->name('create');

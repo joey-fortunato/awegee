@@ -1,5 +1,6 @@
 <?php
 
+use App\Editorial\CreateCmsUser;
 use App\Models\EditorialIntegration;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
@@ -38,6 +39,24 @@ Artisan::command('awegee:grant {email} {role}', function (): int {
     return 0;
 })->purpose('Atribuir ou revogar permissões do CMS');
 
+Artisan::command('awegee:bootstrap-admin {email} {name}', function (CreateCmsUser $creator): int {
+    if (User::query()->where('editorial_role', 'admin')->exists()) {
+        $this->error('Já existe um administrador. Crie outras contas pelo CMS.');
+
+        return 1;
+    }
+
+    $password = $this->secret('Palavra-passe');
+    $confirmation = $this->secret('Repita a palavra-passe');
+    $creator->create([
+        'email' => $this->argument('email'), 'name' => $this->argument('name'),
+        'role' => 'admin', 'password' => $password, 'password_confirmation' => $confirmation,
+    ]);
+    $this->info('Administrador criado.');
+
+    return 0;
+})->purpose('Criar o primeiro administrador do CMS');
+
 Artisan::command('awegee:api-token {email} {name} {--publish}', function (): int {
     $email = $this->argument('email');
     $name = $this->argument('name');
@@ -49,8 +68,8 @@ Artisan::command('awegee:api-token {email} {name} {--publish}', function (): int
 
     $user = User::query()->where('email', mb_strtolower($email))->first();
     $publish = (bool) $this->option('publish');
-    if (! $user || ! $user->hasVerifiedEmail() || ! Gate::forUser($user)->allows($publish ? 'awegee-publish' : 'awegee-edit')) {
-        $this->error('A conta tem de estar verificada e ter a permissão pedida.');
+    if (! $user || ! Gate::forUser($user)->allows($publish ? 'awegee-publish' : 'awegee-edit')) {
+        $this->error('A conta tem de ter a permissão pedida.');
 
         return 1;
     }

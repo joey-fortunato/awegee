@@ -17,7 +17,7 @@ class IntegrationAccess
             ->where('expires_at', '>', now())->first();
         abort_if($integration === null, 401);
         $user = User::query()->find($integration->user_id);
-        abort_unless($user instanceof User && $user->hasVerifiedEmail(), 403);
+        abort_unless($user instanceof User, 403);
         abort_unless(Gate::forUser($user)->allows('awegee-edit'), 403);
         if ($publish) {
             abort_unless($integration->may_publish && Gate::forUser($user)->allows('awegee-publish'), 403);

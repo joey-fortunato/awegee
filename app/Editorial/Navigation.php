@@ -6,6 +6,8 @@ use App\Models\EditorialEntry;
 use App\Models\NewsletterSubscriber;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -97,9 +99,18 @@ class Navigation
         return Inertia::render('cms/admin', [
             'title' => 'Utilizadores',
             'columns' => ['Nome', 'Email', 'Função'],
+            'userRoles' => CreateCmsUser::ROLES,
             'items' => User::query()->orderBy('name')->orderBy('id')->paginate(25)
-                ->through(fn (User $user): array => [$user->name, $user->email, $user->getAttribute('editorial_role') ?? 'Sem acesso editorial']),
+                ->through(fn (User $user): array => [$user->name, $user->email, CreateCmsUser::ROLES[$user->getAttribute('editorial_role')] ?? 'Sem acesso editorial']),
         ]);
+    }
+
+    public function storeUser(Request $request, CreateCmsUser $creator): RedirectResponse
+    {
+        Gate::authorize('awegee-admin');
+        $creator->create($request->all());
+
+        return to_route('cms.users');
     }
 
     public function activity(): Response
