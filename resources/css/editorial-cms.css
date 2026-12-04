@@ -811,11 +811,6 @@
 .cms-publication-actions :is(a, button) {
     text-align: center;
 }
-.cms-publication-actions button:first-child {
-    background: white;
-    color: var(--awegee-ink);
-    border-color: var(--awegee-rule);
-}
 .cms-editor-history {
     margin-top: 1.5rem;
 }

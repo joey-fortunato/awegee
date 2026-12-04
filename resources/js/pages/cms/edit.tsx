@@ -1,5 +1,5 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import type { ChangeEvent, FormEvent } from 'react';
+import type { ChangeEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Shell from '@/layouts/cms-layout';
 import MediaPicker from '@/components/cms-media-picker';
@@ -216,11 +216,6 @@ function Edit({ entry, definitions, canPublish, other, history, area }: Props) {
         };
     }, [isDirty]);
 
-    function save(event: FormEvent) {
-        event.preventDefault();
-        saveDraft();
-    }
-
     function publish() {
         if (isDirty || inFlight.current || publishing) return;
         setPublishError('');
@@ -349,7 +344,10 @@ function Edit({ entry, definitions, canPublish, other, history, area }: Props) {
                     </Link>
                 )}
             </nav>
-            <form onSubmit={save} className="cms-editor-grid">
+            <form
+                onSubmit={(event) => event.preventDefault()}
+                className="cms-editor-grid"
+            >
                 <div className="cms-editor-content">
                     <details className="cms-panel" open>
                         <summary>Informação da página</summary>
@@ -806,14 +804,6 @@ function Edit({ entry, definitions, canPublish, other, history, area }: Props) {
                         </a>
                     )}
                     <div className="cms-publication-actions">
-                        <button
-                            className="cms-button"
-                            disabled={
-                                saving || publishing || uploading || !isDirty
-                            }
-                        >
-                            Guardar agora
-                        </button>
                         <a
                             className="cms-button cms-button-light"
                             href={path + '/previsualizar'}
@@ -850,6 +840,16 @@ function Edit({ entry, definitions, canPublish, other, history, area }: Props) {
                               : notice ||
                                 'Gravação automática do rascunho activa.'}
                     </p>
+                    {failedDraft === draft && !form.hasErrors && !saving && (
+                        <button
+                            className="cms-control"
+                            type="button"
+                            onClick={saveDraft}
+                            disabled={uploading || publishing}
+                        >
+                            Tentar novamente
+                        </button>
+                    )}
                     {(publishError || errors.revision || errors.blocks) && (
                         <p className="cms-error" role="alert">
                             {publishError || errors.revision || errors.blocks}
