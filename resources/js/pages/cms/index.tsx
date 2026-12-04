@@ -14,6 +14,7 @@ type Entry = {
     published: boolean;
     pending: boolean;
     updated: string | null;
+    revision: string;
 };
 type Filters = {
     q: string;
@@ -56,26 +57,33 @@ export default function Index({
     section,
     filters,
     counts,
+    canDeleteCategories,
 }: {
     entries: Page;
     title: string;
     section: string;
     filters: Filters;
     counts: Record<string, number>;
+    canDeleteCategories: boolean;
 }) {
     const [path, search] = usePage().url.split('?');
     const dialog = useRef<HTMLDialogElement>(null);
+    const [deleteError, setDeleteError] = useState('');
+    const [deleting, setDeleting] = useState(false);
     const [query, setQuery] = useState(filters.q);
     const createKind = (
-        { articles: 'article', issues: 'issue', pages: 'page' } as Record<
-            string,
-            string
-        >
+        {
+            articles: 'article',
+            categories: 'category',
+            issues: 'issue',
+            pages: 'page',
+        } as Record<string, string>
     )[section];
     const createLabel =
         (
             {
                 article: 'Novo artigo',
+                category: 'Nova categoria',
                 issue: 'Nova newsletter',
                 page: 'Nova página',
             } as Record<string, string>
@@ -111,6 +119,30 @@ export default function Index({
         form.post('/cms/conteudos');
     }
 
+    function deleteCategory(entry: Entry) {
+        if (
+            !window.confirm(
+                'Eliminar a categoria «' +
+                    entry.title +
+                    '»? Os artigos continuam publicados.',
+            )
+        )
+            return;
+        setDeleteError('');
+        setDeleting(true);
+        router.delete('/cms/categorias/' + entry.id, {
+            data: { revision: entry.revision },
+            preserveScroll: true,
+            onError: (errors) =>
+                setDeleteError(
+                    errors.category ||
+                        errors.revision ||
+                        'Não foi possível eliminar a categoria.',
+                ),
+            onFinish: () => setDeleting(false),
+        });
+    }
+
     return (
         <Shell title={title}>
             <div className="cms-heading cms-index-heading">
@@ -126,6 +158,11 @@ export default function Index({
                     </button>
                 )}
             </div>
+            {deleteError && (
+                <p className="cms-error" role="alert">
+                    {deleteError}
+                </p>
+            )}
             {showCreate && (
                 <dialog
                     ref={dialog}
@@ -167,6 +204,7 @@ export default function Index({
                                     }
                                 >
                                     <option value="article">Artigo</option>
+                                    <option value="category">Categoria</option>
                                     <option value="issue">Newsletter</option>
                                     <option value="page">Página</option>
                                 </select>
@@ -342,6 +380,24 @@ export default function Index({
                                             >
                                                 Pré-visualizar ↗
                                             </a>
+                                            {entry.kind === 'category' &&
+                                                canDeleteCategories && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={deleting}
+                                                        onClick={() =>
+                                                            deleteCategory(
+                                                                entry,
+                                                            )
+                                                        }
+                                                        aria-label={
+                                                            'Eliminar ' +
+                                                            entry.title
+                                                        }
+                                                    >
+                                                        Eliminar
+                                                    </button>
+                                                )}
                                         </div>
                                     </td>
                                     {showType && (

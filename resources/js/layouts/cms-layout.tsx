@@ -11,6 +11,7 @@ import {
     Images,
     LayoutDashboard,
     LayoutTemplate,
+    LogOut,
     Mail,
     Menu,
     PanelBottom,
@@ -78,6 +79,7 @@ export default function Shell({
         entry?: { kind: string; route: string };
         area?: string;
     }>();
+    const csrfToken = usePage<{ csrfToken: string }>().props.csrfToken;
     const [menuOpen, setMenuOpen] = useState(false);
     const [compact, setCompact] = useState(
         () =>
@@ -197,6 +199,20 @@ export default function Shell({
                             label: 'Minha conta',
                             url: '/settings/profile',
                         })}
+                        <form action="/logout" method="post">
+                            <input
+                                type="hidden"
+                                name="_token"
+                                value={csrfToken}
+                            />
+                            <button
+                                type="submit"
+                                title={compact ? 'Terminar sessão' : undefined}
+                            >
+                                <LogOut aria-hidden="true" />
+                                <span>Terminar sessão</span>
+                            </button>
+                        </form>
                     </div>
                 </nav>
             </aside>

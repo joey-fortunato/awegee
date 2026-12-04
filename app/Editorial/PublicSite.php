@@ -9,18 +9,7 @@ use Illuminate\Support\Str;
 
 class PublicSite
 {
-    private const CATEGORY_ROUTES = [
-        'Ancestral' => 'ancestral',
-        'Cultura' => 'cultura',
-        'Culture' => 'cultura',
-        'Lifestyle' => 'lifestyle',
-        'Saúde e Bem-Estar' => 'saude-e-bem-estar',
-        'Health and Wellbeing' => 'saude-e-bem-estar',
-        'Sustentabilidade' => 'sustentabilidade',
-        'Sustainability' => 'sustentabilidade',
-    ];
-
-    public function __construct(private Edition $edition) {}
+    public function __construct(private Edition $edition, private Hero $hero, private Categories $categories) {}
 
     public function home(): Response
     {
@@ -76,7 +65,8 @@ class PublicSite
         $related = collect();
         if ($listing !== null) {
             $related = EditorialEntry::query()->where('kind', $listing)->where('language', $entry->language)
-                ->where('template', $entry->language.':@'.$listing)->whereNotNull('published_at')
+                ->whereNotNull('published_at')
+                ->when(! str_ends_with($entry->template, ':@category'), fn ($query) => $query->where('template', $entry->language.':@'.$listing))
                 ->latest('published_at')->get()->map(fn (EditorialEntry $item): array => $this->summary($item))
                 ->filter(fn (array $item): bool => $entry->kind !== 'category' || $item['categoryRoute'] === $entry->route);
         }
@@ -86,7 +76,33 @@ class PublicSite
             $content['blocks'] = array_filter($content['blocks'], fn (array $block): bool => ! in_array($block['type'], $emptyStates, true));
         }
 
-        $markup = $this->edition->blocks($template, $content);
+        if ($entry->kind === 'category') {
+            $name = $this->categories->name($content['title']);
+            foreach ($content['blocks'] as &$block) {
+                if ($block['type'] === 'section-1') {
+                    $block['fields'] = [...$block['fields'], 'f3' => $name, 'f4' => $name, 'f5' => $content['description']];
+                }
+            }
+            unset($block);
+        }
+        if ($entry->kind === 'article' && str_ends_with($entry->template, ':@article')) {
+            $labels = $this->categories->published($entry->language);
+            foreach ($content['blocks'] as &$block) {
+                if ($block['type'] === 'heading') {
+                    $slug = $this->categories->slug($block['fields']['f4'] ?? '');
+                    $block['fields']['f4'] = $labels[$slug] ?? '';
+                }
+            }
+            unset($block);
+        }
+
+        $overrides = [];
+        if ($entry->key === 'home') {
+            $slides = $this->hero->slides($entry->language, $content)
+                ->map(fn (EditorialEntry $article): array => $this->summary($article));
+            $overrides[Hero::BLOCK] = view('editorial.hero', ['slides' => $slides, 'english' => $entry->language === 'en'])->render();
+        }
+        $markup = $this->edition->blocks($template, $content, overrides: $overrides);
         if (str_contains($markup, '__AWEGEE_ARTICLE_META__')) {
             $date = ($entry->published_at ?? now())->copy();
             $date->locale($entry->language);
@@ -104,7 +120,7 @@ class PublicSite
             'upper' => $this->edition->blocks($layoutTemplate, [
                 'blocks' => array_filter($shell['blocks'], fn (array $block): bool => in_array($block['type'], $upper, true)),
                 'menu' => $shell['menu'] ?? [],
-            ], $template['active'] ?? null),
+            ], $entry->kind === 'category' ? '/'.$entry->route : ($template['active'] ?? null)),
             'lower' => $this->edition->blocks($layoutTemplate, ['blocks' => array_filter($shell['blocks'], fn (array $block): bool => ! in_array($block['type'], $upper, true))]),
             'content' => $markup,
             'related' => $related,
@@ -142,16 +158,22 @@ class PublicSite
         $blocks = $this->edition->visibleBlocks($entry->published ?? []);
         $heading = $blocks->firstWhere('type', 'heading')['fields'] ?? [];
         $cover = $blocks->firstWhere('type', 'cover')['fields'] ?? [];
+        if ($entry->kind === 'article' && ! str_ends_with($entry->template, ':@article')) {
+            $importedHeading = $blocks->firstWhere('type', 'section-1')['fields'] ?? [];
+            $heading['f1'] = trim(implode(' ', array_intersect_key($importedHeading, array_flip(['f1', 'f2', 'f3']))));
+            $cover = $blocks->firstWhere('type', 'section-2')['fields'] ?? [];
+        }
         $category = $heading['f4'] ?? $template['category'] ?? '';
-        $categorySlug = self::CATEGORY_ROUTES[$category] ?? null;
+        $slug = $this->categories->slug($category);
+        $label = $entry->kind === 'article' ? ($this->categories->published($entry->language)[$slug] ?? '') : $category;
         $prefix = $entry->language === 'en' ? 'en/' : '';
 
         return [
             'title' => ($heading['f1'] ?? '') ?: $entry->published['title'],
             'excerpt' => ($heading['f2'] ?? '') ?: $entry->published['description'],
-            'category' => $category,
+            'category' => $label,
             'language' => $entry->language,
-            'categoryRoute' => $prefix.($categorySlug ? 'categoria/'.$categorySlug : 'arquivo'),
+            'categoryRoute' => $prefix.($entry->kind === 'article' && $label !== '' ? 'categoria/'.$slug : 'arquivo'),
             'readingTime' => $template['readingTime'] ?? $this->readingTime($entry->published ?? [], $entry->language),
             'route' => $entry->route,
             'image' => ($cover['f1'] ?? '') ?: ($template['image'] ?? '/awegee/media/edition/world-gallery.webp'),

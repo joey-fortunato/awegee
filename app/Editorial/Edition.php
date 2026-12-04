@@ -13,6 +13,7 @@ class Edition
     {
         $prefix = match ($kind) {
             'article' => 'artigo/',
+            'category' => 'categoria/',
             'issue' => 'newsletter/edicoes/',
             'page' => 'paginas/',
             default => abort(422, 'Tipo de conteúdo inválido.'),
@@ -28,7 +29,13 @@ class Edition
         abort_if($definition === null, 404);
         $draft = $this->defaults($definition);
         $draft['title'] = $title;
-        $draft['blocks'][0]['fields']['f1'] = $title;
+        if ($kind === 'category') {
+            $draft['blocks'][0]['fields']['f3'] = $title;
+            $draft['blocks'][0]['fields']['f4'] = $title;
+            $draft['blocks'][0]['fields']['f5'] = '';
+        } else {
+            $draft['blocks'][0]['fields']['f1'] = $title;
+        }
 
         return EditorialEntry::query()->firstOrCreate(['key' => $key, 'language' => $language], [
             'kind' => $kind, 'route' => $route, 'template' => $template,
@@ -60,6 +67,10 @@ class Edition
     /** @return array<string, mixed>|null */
     public function template(string $key): ?array
     {
+        if (str_ends_with($key, ':@category')) {
+            return $this->templates()->get(substr($key, 0, 2).':categoria/ancestral');
+        }
+
         $template = $this->templates()->get($key) ?? config('editorial.templates.'.$key);
         if ($template !== null && str_ends_with($key, ':@article')) {
             $example = $this->templates()->get(substr($key, 0, 2).':artigo/arte-e-cultura');
@@ -95,14 +106,21 @@ class Edition
     /**
      * @param  array<string, mixed>  $template
      * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $overrides
      */
-    public function blocks(array $template, array $payload, ?string $active = null): string
+    public function blocks(array $template, array $payload, ?string $active = null, array $overrides = []): string
     {
         $definitions = array_column($template['blocks'], null, 'key');
         $rendered = [];
 
         foreach ($payload['blocks'] as $block) {
             if (! ($block['visible'] ?? true) || ! isset($definitions[$block['type']])) {
+                continue;
+            }
+
+            if (isset($overrides[$block['type']])) {
+                $rendered[] = $overrides[$block['type']];
+
                 continue;
             }
 

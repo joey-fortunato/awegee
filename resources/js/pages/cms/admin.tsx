@@ -1,11 +1,19 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { Plus, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import Shell from '@/layouts/cms-layout';
 
+type UserRow = {
+    id: number;
+    name: string;
+    email: string;
+    role: string | null;
+    own: boolean;
+};
+
 type Data = {
-    data: string[][];
+    data: (string[] | UserRow)[];
     next_page_url?: string | null;
     prev_page_url?: string | null;
 };
@@ -22,7 +30,10 @@ export default function Admin({
     userRoles?: Record<string, string>;
 }) {
     const dialog = useRef<HTMLDialogElement>(null);
-    const [created, setCreated] = useState('');
+    const [notice, setNotice] = useState('');
+    const [deleteError, setDeleteError] = useState('');
+    const [deleting, setDeleting] = useState(false);
+    const [editing, setEditing] = useState<UserRow | null>(null);
     const form = useForm({
         name: '',
         email: '',
@@ -31,15 +42,62 @@ export default function Admin({
         password_confirmation: '',
     });
 
-    function createUser(event: FormEvent<HTMLFormElement>) {
+    function openUser(user: UserRow | null) {
+        setEditing(user);
+        setNotice('');
+        setDeleteError('');
+        form.clearErrors();
+        form.setData({
+            name: user?.name ?? '',
+            email: user?.email ?? '',
+            role: user ? (user.role ?? '') : 'editor',
+            password: '',
+            password_confirmation: '',
+        });
+        dialog.current?.showModal();
+    }
+
+    function saveUser(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const name = form.data.name;
-        form.post('/cms/utilizadores', {
+        const options = {
+            preserveScroll: true,
             onSuccess: () => {
-                form.reset();
                 dialog.current?.close();
-                setCreated('Utilizador criado: ' + name);
+                setNotice(
+                    editing
+                        ? 'Utilizador actualizado: ' + name
+                        : 'Utilizador criado: ' + name,
+                );
             },
+        };
+        if (editing) {
+            form.patch('/cms/utilizadores/' + editing.id, options);
+        } else {
+            form.post('/cms/utilizadores', options);
+        }
+    }
+
+    function deleteUser(user: UserRow) {
+        if (
+            !window.confirm(
+                'Eliminar a conta de ' +
+                    user.name +
+                    '? Esta acção é definitiva.',
+            )
+        )
+            return;
+        setNotice('');
+        setDeleteError('');
+        setDeleting(true);
+        router.delete('/cms/utilizadores/' + user.id, {
+            preserveScroll: true,
+            onSuccess: () => setNotice('Utilizador eliminado: ' + user.name),
+            onError: (errors) =>
+                setDeleteError(
+                    errors.user || 'Não foi possível eliminar a conta.',
+                ),
+            onFinish: () => setDeleting(false),
         });
     }
 
@@ -51,19 +109,21 @@ export default function Admin({
                     <button
                         className="cms-button cms-with-icon"
                         type="button"
-                        onClick={() => {
-                            setCreated('');
-                            dialog.current?.showModal();
-                        }}
+                        onClick={() => openUser(null)}
                     >
                         <Plus aria-hidden="true" />
                         Novo utilizador
                     </button>
                 )}
             </div>
-            {created && (
+            {notice && (
                 <p className="cms-notice" role="status">
-                    {created}
+                    {notice}
+                </p>
+            )}
+            {deleteError && (
+                <p className="cms-error" role="alert">
+                    {deleteError}
                 </p>
             )}
             {userRoles && (
@@ -82,7 +142,9 @@ export default function Admin({
                     }
                 >
                     <div className="cms-heading">
-                        <h2 id="cms-new-user-title">Novo utilizador</h2>
+                        <h2 id="cms-new-user-title">
+                            {editing ? 'Editar utilizador' : 'Novo utilizador'}
+                        </h2>
                         <button
                             type="button"
                             className="cms-control cms-with-icon"
@@ -93,7 +155,7 @@ export default function Admin({
                             <X aria-hidden="true" />
                         </button>
                     </div>
-                    <form className="cms-stack" onSubmit={createUser}>
+                    <form className="cms-stack" onSubmit={saveUser}>
                         <label>
                             Nome
                             <input
@@ -134,11 +196,18 @@ export default function Admin({
                             Função
                             <select
                                 name="role"
+                                required
+                                disabled={editing?.own}
                                 value={form.data.role}
                                 onChange={(e) =>
                                     form.setData('role', e.target.value)
                                 }
                             >
+                                {form.data.role === '' && (
+                                    <option value="">
+                                        Sem acesso editorial
+                                    </option>
+                                )}
                                 {Object.entries(userRoles).map(
                                     ([value, label]) => (
                                         <option value={value} key={value}>
@@ -154,12 +223,14 @@ export default function Admin({
                             )}
                         </label>
                         <label>
-                            Palavra-passe
+                            {editing
+                                ? 'Nova palavra-passe (opcional)'
+                                : 'Palavra-passe'}
                             <input
                                 name="password"
                                 type="password"
                                 autoComplete="new-password"
-                                required
+                                required={!editing}
                                 value={form.data.password}
                                 onChange={(e) =>
                                     form.setData('password', e.target.value)
@@ -177,7 +248,7 @@ export default function Admin({
                                 name="password_confirmation"
                                 type="password"
                                 autoComplete="new-password"
-                                required
+                                required={!editing || !!form.data.password}
                                 value={form.data.password_confirmation}
                                 onChange={(e) =>
                                     form.setData(
@@ -191,7 +262,11 @@ export default function Admin({
                             className="cms-button"
                             disabled={form.processing}
                         >
-                            {form.processing ? 'A criar…' : 'Criar utilizador'}
+                            {form.processing
+                                ? 'A guardar…'
+                                : editing
+                                  ? 'Actualizar utilizador'
+                                  : 'Criar utilizador'}
                         </button>
                     </form>
                 </dialog>
@@ -206,16 +281,53 @@ export default function Admin({
                                         {column}
                                     </th>
                                 ))}
+                                {userRoles && <th scope="col">Acções</th>}
                             </tr>
                         </thead>
                         <tbody>
-                            {items.data.map((row, i) => (
-                                <tr key={i}>
-                                    {row.map((value, j) => (
-                                        <td key={j}>{value}</td>
-                                    ))}
-                                </tr>
-                            ))}
+                            {items.data.map((row, i) =>
+                                Array.isArray(row) ? (
+                                    <tr key={i}>
+                                        {row.map((value, j) => (
+                                            <td key={j}>{value}</td>
+                                        ))}
+                                    </tr>
+                                ) : (
+                                    <tr key={row.id}>
+                                        <td>{row.name}</td>
+                                        <td>{row.email}</td>
+                                        <td>
+                                            {userRoles?.[row.role ?? ''] ??
+                                                'Sem acesso editorial'}
+                                        </td>
+                                        <td>
+                                            <div className="cms-actions">
+                                                <button
+                                                    type="button"
+                                                    className="cms-control"
+                                                    onClick={() =>
+                                                        openUser(row)
+                                                    }
+                                                >
+                                                    Editar
+                                                </button>
+                                                {!row.own && (
+                                                    <button
+                                                        type="button"
+                                                        className="cms-control"
+                                                        disabled={deleting}
+                                                        onClick={() =>
+                                                            deleteUser(row)
+                                                        }
+                                                    >
+                                                        Eliminar
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ),
+                            )}
                         </tbody>
                     </table>
                 </div>

@@ -443,6 +443,10 @@
     font-size: 0.9rem;
     cursor: pointer;
 }
+.cms-sidebar-footer form,
+.cms-sidebar-footer form button {
+    width: 100%;
+}
 .cms-sidebar-nav svg,
 .cms-sidebar-toggle svg {
     width: 1.1rem;
@@ -515,7 +519,7 @@
     }
     .cms-workspace[data-compact='true'] .cms-sidebar-home,
     .cms-workspace[data-compact='true'] .cms-sidebar-label,
-    .cms-workspace[data-compact='true'] .cms-sidebar-nav a span {
+    .cms-workspace[data-compact='true'] .cms-sidebar-nav :is(a, button) span {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -528,7 +532,7 @@
         height: auto;
         clip-path: none;
     }
-    .cms-workspace[data-compact='true'] .cms-sidebar-nav a {
+    .cms-workspace[data-compact='true'] .cms-sidebar-nav :is(a, button) {
         justify-content: center;
         padding-inline: 0.25rem;
     }
@@ -735,7 +739,7 @@
     margin-top: 0.32rem;
     font-size: 0.77rem;
 }
-.cms-row-actions a {
+.cms-row-actions :is(a, button) {
     text-decoration: underline;
     text-underline-offset: 0.16em;
 }

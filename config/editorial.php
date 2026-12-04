@@ -14,8 +14,7 @@ foreach (['pt', 'en'] as $language) {
                 'f1' => ['label' => $english ? 'Headline' : 'Título', 'type' => 'text', 'value' => ''],
                 'f2' => ['label' => $english ? 'Standfirst' : 'Texto de abertura', 'type' => 'long', 'value' => ''],
                 'f3' => ['label' => $english ? 'Byline' : 'Assinatura', 'type' => 'text', 'value' => 'AWEGEE'],
-                'f4' => ['label' => $topics, 'type' => 'text', 'value' => $article ? ($english ? 'Culture' : 'Cultura') : 'Carta AWEGEE',
-                    'options' => $article ? ($english ? ['Ancestral', 'Culture', 'Lifestyle', 'Health and Wellbeing', 'Sustainability'] : ['Ancestral', 'Cultura', 'Lifestyle', 'Saúde e Bem-Estar', 'Sustentabilidade']) : null],
+                'f4' => ['label' => $topics, 'type' => 'text', 'value' => $article ? 'cultura' : 'Carta AWEGEE'],
             ],
         ];
         $cover = [

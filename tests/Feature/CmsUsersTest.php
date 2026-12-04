@@ -52,6 +52,32 @@ class CmsUsersTest extends TestCase
         $this->post(route('cms.users.store'), [...$this->account(), 'email' => 'EDITORA@example.test'])->assertSessionHasErrors('email');
     }
 
+    public function test_account_updates_and_deletion_are_admin_only_and_protect_the_current_admin(): void
+    {
+        $admin = User::factory()->create(['editorial_role' => 'admin']);
+        $editor = User::factory()->create(['editorial_role' => 'editor']);
+        $update = route('cms.users.update', $editor);
+        $delete = route('cms.users.destroy', $editor);
+        $profile = ['name' => 'Editora alterada', 'email' => 'editora.alterada@example.test', 'role' => 'publisher'];
+        $password = $editor->password;
+
+        $this->actingAs($editor)->patch($update, $profile)->assertForbidden();
+        $this->delete($delete)->assertForbidden();
+        $this->actingAs($admin)->patch($update, $profile)->assertRedirect(route('cms.users'));
+        $this->assertDatabaseHas('users', [
+            'id' => $editor->id, 'name' => $profile['name'], 'email' => $profile['email'],
+            'editorial_role' => 'publisher', 'password' => $password,
+        ]);
+        $this->patch($update, [...$profile, 'password' => 'NovaPalavraPasse!82', 'password_confirmation' => 'NovaPalavraPasse!82'])
+            ->assertRedirect(route('cms.users'));
+        $this->assertTrue(Hash::check('NovaPalavraPasse!82', $editor->fresh()->password));
+        $this->patch(route('cms.users.update', $admin), [...$profile, 'email' => $admin->email])->assertSessionHasErrors('role');
+        $this->delete(route('cms.users.destroy', $admin))->assertSessionHasErrors('user');
+        $this->delete($delete)->assertRedirect(route('cms.users'));
+        $this->assertModelMissing($editor);
+        $this->assertModelExists($admin);
+    }
+
     public function test_public_registration_and_email_verification_routes_are_disabled(): void
     {
         foreach (['register', 'register.store', 'verification.notice', 'verification.verify', 'verification.send'] as $route) {

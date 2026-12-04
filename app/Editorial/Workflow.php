@@ -6,11 +6,12 @@ use App\Models\EditorialEntry;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class Workflow
 {
-    public function __construct(private Edition $edition) {}
+    public function __construct(private Edition $edition, private Categories $categories) {}
 
     /** @param array<string, mixed> $input */
     public function save(EditorialEntry $entry, array $input, int $actor, string $event = 'saved', ?string $integration = null): void
@@ -28,6 +29,11 @@ class Workflow
             'menu.*.label' => ['required', 'string', 'max:32'],
             'menu.*.url' => ['required', 'string', 'max:2048'],
             'menu.*.area' => ['required', 'in:both,desktop,mobile'],
+            'hero' => ['sometimes', 'array:mode,articles'],
+            'hero.mode' => ['required_with:hero', 'in:latest,manual'],
+            'hero.articles' => ['array', 'max:'.Hero::LIMIT],
+            'hero.articles.*' => ['uuid', 'distinct', Rule::exists('editorial_entries', 'id')
+                ->where('kind', 'article')->where('language', $entry->language)],
         ])->validate();
 
         $template = $this->edition->template($entry->template);
@@ -35,6 +41,7 @@ class Workflow
         $definitions = array_column($template['blocks'], null, 'key');
         $blocks = [];
         $used = [];
+        $previousBlocks = array_column($entry->draft['blocks'], null, 'id');
         foreach ($data['blocks'] as $index => $block) {
             $definition = $definitions[$block['type']] ?? null;
             if (! $definition) {
@@ -54,6 +61,15 @@ class Workflow
                     throw ValidationException::withMessages(["blocks.$index.fields.$key" => 'Reveja o valor deste campo.']);
                 }
 
+                if ($block['type'] === 'heading' && $key === 'f4' && $entry->kind === 'article') {
+                    $value = $this->categories->slug($value);
+                    $previous = $previousBlocks[$block['id']]['fields']['f4'] ?? '';
+                    if ($value !== '' && $value !== $this->categories->slug($previous)
+                        && ! isset($this->categories->published($entry->language)[$value])) {
+                        throw ValidationException::withMessages(["blocks.$index.fields.$key" => 'Escolha uma categoria publicada neste idioma.']);
+                    }
+                }
+
                 $fields[$key] = $value;
             }
 
@@ -65,6 +81,10 @@ class Workflow
         }
 
         $draft = ['title' => $data['title'], 'description' => $data['description'] ?? '', 'blocks' => $blocks];
+        if ($entry->key === 'home') {
+            $mode = $data['hero']['mode'] ?? 'latest';
+            $draft['hero'] = ['mode' => $mode, 'articles' => $mode === 'manual' ? array_values($data['hero']['articles'] ?? []) : []];
+        }
         if ($entry->kind === 'layout') {
             $draft['menu'] = array_values($data['menu'] ?? []);
             foreach ($draft['menu'] as $index => $item) {

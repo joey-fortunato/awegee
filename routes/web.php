@@ -52,8 +52,11 @@ Route::prefix('cms')->name('cms.')->middleware(['auth', 'can:awegee-edit'])->gro
     }
     Route::get('/utilizadores', [Navigation::class, 'users'])->name('users');
     Route::post('/utilizadores', [Navigation::class, 'storeUser'])->middleware('can:awegee-admin')->name('users.store');
+    Route::patch('/utilizadores/{user}', [Navigation::class, 'updateUser'])->middleware('can:awegee-admin')->name('users.update');
+    Route::delete('/utilizadores/{user}', [Navigation::class, 'destroyUser'])->middleware('can:awegee-admin')->name('users.destroy');
     Route::get('/actividade', [Navigation::class, 'activity']);
     Route::get('/configuracoes', [Navigation::class, 'settings']);
+    Route::delete('/categorias/{entry}', [Cms::class, 'destroyCategory'])->middleware('can:awegee-publish')->name('categories.destroy');
     Route::post('/conteudos', [Cms::class, 'create'])->name('create');
     Route::get('/conteudos/{entry}', [Cms::class, 'edit'])->name('edit');
     Route::patch('/conteudos/{entry}', [Cms::class, 'update'])->name('update');

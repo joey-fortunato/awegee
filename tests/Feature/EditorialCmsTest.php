@@ -89,6 +89,78 @@ class EditorialCmsTest extends TestCase
         $this->get('/categoria/cultura')->assertSee('Título de teste article');
     }
 
+    public function test_homepage_shows_published_articles_automatically_and_respects_published_selection(): void
+    {
+        $this->seed();
+        $this->actingAs($this->editor('publisher'));
+        $home = EditorialEntry::query()->where('key', 'home')->where('language', 'pt')->firstOrFail();
+        $english = EditorialEntry::query()->where('kind', 'article')->where('language', 'en')->firstOrFail();
+
+        $this->post(route('cms.create'), ['kind' => 'article', 'language' => 'pt', 'slug' => 'teste-hero', 'title' => 'Novo destaque da hero']);
+        $latest = EditorialEntry::query()->where('route', 'artigo/teste-hero')->firstOrFail();
+        $draft = [...$latest->draft, 'revision' => $latest->draft_revision];
+        $draft['blocks'][2]['fields']['f2'] = 'Corpo do artigo de teste.';
+        $this->patch(route('cms.update', $latest), $draft)->assertSessionHasNoErrors();
+        $this->get('/')->assertDontSee('Novo destaque da hero');
+        $this->travel(1)->minutes();
+        $this->post(route('cms.publish', $latest), ['revision' => $latest->fresh()->draft_revision])->assertRedirect();
+        $this->get('/')->assertSee('Novo destaque da hero');
+        $this->get('/en')->assertDontSee('Novo destaque da hero');
+
+        $old = EditorialEntry::query()->where('route', 'artigo/arte-e-cultura')->firstOrFail();
+        $key = 'hero.articles.0';
+        $save = [...$home->draft, 'revision' => $home->draft_revision];
+        $this->patchJson(route('cms.update', $home), [
+            ...$save, 'hero' => ['mode' => 'manual', 'articles' => [$english->id]],
+        ])->assertJsonValidationErrors($key);
+
+        $this->patch(route('cms.update', $home), [
+            ...$save, 'hero' => ['mode' => 'manual', 'articles' => [$old->id]],
+        ])->assertSessionHasNoErrors();
+        $this->get('/')->assertSee('Novo destaque da hero');
+        $this->get(route('cms.preview', $home))->assertDontSee('Novo destaque da hero')->assertDontSee('data-slide-to', false);
+        $this->post(route('cms.publish', $home), ['revision' => $home->fresh()->draft_revision])->assertRedirect();
+        $this->get('/')->assertDontSee('Novo destaque da hero')->assertSee('id="destaque-1"', false);
+        $this->post(route('cms.archive', $old), ['revision' => $old->draft_revision])->assertRedirect();
+        $this->get('/')->assertSee('Novo destaque da hero');
+    }
+
+    public function test_categories_can_be_created_edited_assigned_and_removed_without_removing_articles(): void
+    {
+        $this->seed();
+        $this->actingAs($this->editor('publisher'));
+        $this->post(route('cms.create'), [
+            'kind' => 'category', 'language' => 'pt', 'slug' => 'fotografia', 'title' => 'Fotografia',
+        ])->assertRedirect();
+        $category = EditorialEntry::query()->where('route', 'categoria/fotografia')->firstOrFail();
+        $path = '/'.$category->route;
+        $this->get($path)->assertNotFound();
+        $this->patch(route('cms.update', $category), [
+            ...$category->draft, 'title' => 'Fotografia documental', 'revision' => $category->draft_revision,
+        ])->assertSessionHasNoErrors();
+        $category->refresh();
+        $this->post(route('cms.publish', $category), ['revision' => $category->draft_revision])->assertRedirect();
+        $this->get($path)->assertOk()->assertSee('Fotografia documental');
+
+        $this->post(route('cms.create'), [
+            'kind' => 'article', 'language' => 'pt', 'slug' => 'ensaio-fotografico', 'title' => 'Ensaio de teste',
+        ])->assertRedirect();
+        $article = EditorialEntry::query()->where('route', 'artigo/ensaio-fotografico')->firstOrFail();
+        $draft = [...$article->draft, 'revision' => $article->draft_revision];
+        $draft['blocks'][0]['fields']['f4'] = 'fotografia';
+        $draft['blocks'][2]['fields']['f2'] = 'Corpo do artigo de teste.';
+        $this->patch(route('cms.update', $article), $draft)->assertSessionHasNoErrors();
+        $this->post(route('cms.publish', $article), ['revision' => $article->fresh()->draft_revision])->assertRedirect();
+        $this->get($path)->assertSee('Ensaio de teste');
+
+        $payload = ['revision' => $category->draft_revision];
+        $url = route('cms.categories.destroy', $category);
+        $this->actingAs($this->editor('editor'))->delete($url, $payload)->assertForbidden();
+        $this->actingAs($this->editor('publisher'))->from('/cms/categorias')->delete($url, $payload)->assertRedirect('/cms/categorias');
+        $this->get($path)->assertNotFound();
+        $this->get('/'.$article->route)->assertOk()->assertSee('Ensaio de teste');
+    }
+
     public function test_subscriptions_require_consent_and_contacts_require_administrator_access(): void
     {
         $endpoint = '/subscrever';

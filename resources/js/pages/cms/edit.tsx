@@ -19,11 +19,13 @@ type Block = {
     fields: Record<string, string>;
 };
 type MenuItem = { label: string; url: string; area: string };
+type HeroConfig = { mode: 'latest' | 'manual'; articles: string[] };
 type Draft = {
     title: string;
     description: string;
     blocks: Block[];
     menu?: MenuItem[];
+    hero?: HeroConfig;
 };
 type DraftForm = Omit<Draft, 'menu'> & { menu: MenuItem[]; revision: string };
 type Entry = {
@@ -40,6 +42,12 @@ type Props = {
     area: 'header' | 'footer' | null;
     entry: Entry;
     definitions: Definition[];
+    categoryOptions: Record<string, string> | null;
+    heroSettings: {
+        block: string;
+        limit: number;
+        articles: { id: string; label: string }[];
+    } | null;
     canPublish: boolean;
     other: { id: string; language: string } | null;
     history: {
@@ -55,12 +63,22 @@ export default function EditPage(props: Props) {
     return <Edit key={props.entry.id} {...props} />;
 }
 
-function Edit({ entry, definitions, canPublish, other, history, area }: Props) {
+function Edit({
+    entry,
+    definitions,
+    canPublish,
+    other,
+    history,
+    area,
+    heroSettings,
+    categoryOptions,
+}: Props) {
     const form = useForm<DraftForm>({
         ...entry.draft,
         menu: entry.draft.menu ?? [],
         revision: entry.draft_revision,
     });
+    const hero = form.data.hero ?? { mode: 'latest', articles: [] };
     const [notice, setNotice] = useState('');
     const [uploading, setUploading] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -87,9 +105,11 @@ function Edit({ entry, definitions, canPublish, other, history, area }: Props) {
     const editorHeading =
         entry.kind === 'article'
             ? 'Editar artigo'
-            : entry.kind === 'issue'
-              ? 'Editar newsletter'
-              : 'Editar conteúdo';
+            : entry.kind === 'category'
+              ? 'Editar categoria'
+              : entry.kind === 'issue'
+                ? 'Editar newsletter'
+                : 'Editar conteúdo';
     const fields = new Map(
         definitions.map((definition) => [definition.key, definition]),
     );
@@ -567,6 +587,182 @@ function Edit({ entry, definitions, canPublish, other, history, area }: Props) {
                                             </button>
                                         </div>
                                     )}
+                                    {heroSettings?.block === block.type && (
+                                        <div className="cms-stack">
+                                            <label>
+                                                Selecção de artigos
+                                                <select
+                                                    value={hero.mode}
+                                                    onChange={(event) =>
+                                                        form.setData('hero', {
+                                                            ...hero,
+                                                            mode:
+                                                                event.target
+                                                                    .value ===
+                                                                'manual'
+                                                                    ? 'manual'
+                                                                    : 'latest',
+                                                        })
+                                                    }
+                                                >
+                                                    <option value="latest">
+                                                        Mais recentes
+                                                    </option>
+                                                    <option value="manual">
+                                                        Escolher artigos
+                                                    </option>
+                                                </select>
+                                            </label>
+                                            <p>
+                                                O slider mostra até{' '}
+                                                {heroSettings.limit} artigos
+                                                publicados nesta versão da
+                                                homepage.
+                                            </p>
+                                            {hero.mode === 'manual' && (
+                                                <>
+                                                    <p>
+                                                        A ordem abaixo define a
+                                                        sequência. Se os
+                                                        destaques ficarem
+                                                        vazios, aparecem os
+                                                        artigos mais recentes.
+                                                    </p>
+                                                    <div className="cms-grid">
+                                                        {Array.from(
+                                                            {
+                                                                length: Math.min(
+                                                                    hero
+                                                                        .articles
+                                                                        .length +
+                                                                        1,
+                                                                    heroSettings.limit,
+                                                                ),
+                                                            },
+                                                            (_, index) => {
+                                                                const current =
+                                                                    hero
+                                                                        .articles[
+                                                                        index
+                                                                    ] ?? '';
+                                                                const unavailable =
+                                                                    current !==
+                                                                        '' &&
+                                                                    !heroSettings.articles.some(
+                                                                        (
+                                                                            article,
+                                                                        ) =>
+                                                                            article.id ===
+                                                                            current,
+                                                                    );
+                                                                return (
+                                                                    <label
+                                                                        key={
+                                                                            index
+                                                                        }
+                                                                    >
+                                                                        Destaque{' '}
+                                                                        {index +
+                                                                            1}
+                                                                        <select
+                                                                            value={
+                                                                                current
+                                                                            }
+                                                                            onChange={(
+                                                                                event,
+                                                                            ) => {
+                                                                                const articles =
+                                                                                    [
+                                                                                        ...hero.articles,
+                                                                                    ];
+                                                                                if (
+                                                                                    event
+                                                                                        .target
+                                                                                        .value ===
+                                                                                    ''
+                                                                                ) {
+                                                                                    articles.splice(
+                                                                                        index,
+                                                                                        1,
+                                                                                    );
+                                                                                } else {
+                                                                                    articles[
+                                                                                        index
+                                                                                    ] =
+                                                                                        event.target.value;
+                                                                                }
+                                                                                form.setData(
+                                                                                    'hero',
+                                                                                    {
+                                                                                        ...hero,
+                                                                                        articles,
+                                                                                    },
+                                                                                );
+                                                                            }}
+                                                                        >
+                                                                            <option value="">
+                                                                                Sem
+                                                                                artigo
+                                                                                seleccionado
+                                                                            </option>
+                                                                            {unavailable && (
+                                                                                <option
+                                                                                    value={
+                                                                                        current
+                                                                                    }
+                                                                                >
+                                                                                    Artigo
+                                                                                    indisponível
+                                                                                </option>
+                                                                            )}
+                                                                            {heroSettings.articles.map(
+                                                                                (
+                                                                                    article,
+                                                                                ) => (
+                                                                                    <option
+                                                                                        value={
+                                                                                            article.id
+                                                                                        }
+                                                                                        key={
+                                                                                            article.id
+                                                                                        }
+                                                                                        disabled={
+                                                                                            article.id !==
+                                                                                                current &&
+                                                                                            hero.articles.includes(
+                                                                                                article.id,
+                                                                                            )
+                                                                                        }
+                                                                                    >
+                                                                                        {
+                                                                                            article.label
+                                                                                        }
+                                                                                    </option>
+                                                                                ),
+                                                                            )}
+                                                                        </select>
+                                                                        {errors[
+                                                                            'hero.articles.' +
+                                                                                index
+                                                                        ] && (
+                                                                            <small className="cms-error">
+                                                                                {
+                                                                                    errors[
+                                                                                        'hero.articles.' +
+                                                                                            index
+                                                                                    ]
+                                                                                }
+                                                                            </small>
+                                                                        )}
+                                                                    </label>
+                                                                );
+                                                            },
+                                                        )}
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
                                     <div className="cms-grid">
                                         {Object.entries(definition.fields).map(
                                             ([key, field]) => {
@@ -611,7 +807,60 @@ function Edit({ entry, definitions, canPublish, other, history, area }: Props) {
                                                     >
                                                         <label>
                                                             {field.label}
-                                                            {field.options ? (
+                                                            {categoryOptions &&
+                                                            block.type ===
+                                                                'heading' &&
+                                                            key === 'f4' ? (
+                                                                <select
+                                                                    value={
+                                                                        value
+                                                                    }
+                                                                    onChange={
+                                                                        change
+                                                                    }
+                                                                >
+                                                                    <option value="">
+                                                                        Sem
+                                                                        categoria
+                                                                    </option>
+                                                                    {value !==
+                                                                        '' &&
+                                                                        !(
+                                                                            value in
+                                                                            categoryOptions
+                                                                        ) && (
+                                                                            <option
+                                                                                value={
+                                                                                    value
+                                                                                }
+                                                                            >
+                                                                                Categoria
+                                                                                indisponível
+                                                                            </option>
+                                                                        )}
+                                                                    {Object.entries(
+                                                                        categoryOptions,
+                                                                    ).map(
+                                                                        ([
+                                                                            slug,
+                                                                            label,
+                                                                        ]) => (
+                                                                            <option
+                                                                                key={
+                                                                                    slug
+                                                                                }
+                                                                                value={
+                                                                                    slug
+                                                                                }
+                                                                            >
+                                                                                {
+                                                                                    label
+                                                                                }
+                                                                            </option>
+                                                                        ),
+                                                                    )}
+                                                                </select>
+                                                            ) : field.options ? (
                                                                 <select
                                                                     value={
                                                                         value

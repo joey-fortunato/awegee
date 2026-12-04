@@ -1,6 +1,6 @@
 <?php
 
-use App\Editorial\CreateCmsUser;
+use App\Editorial\CmsAccounts;
 use App\Models\EditorialIntegration;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
@@ -39,7 +39,7 @@ Artisan::command('awegee:grant {email} {role}', function (): int {
     return 0;
 })->purpose('Atribuir ou revogar permissões do CMS');
 
-Artisan::command('awegee:bootstrap-admin {email} {name}', function (CreateCmsUser $creator): int {
+Artisan::command('awegee:bootstrap-admin {email} {name}', function (CmsAccounts $creator): int {
     if (User::query()->where('editorial_role', 'admin')->exists()) {
         $this->error('Já existe um administrador. Crie outras contas pelo CMS.');
 

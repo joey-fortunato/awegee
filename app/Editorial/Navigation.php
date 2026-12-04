@@ -99,16 +99,36 @@ class Navigation
         return Inertia::render('cms/admin', [
             'title' => 'Utilizadores',
             'columns' => ['Nome', 'Email', 'Função'],
-            'userRoles' => CreateCmsUser::ROLES,
+            'userRoles' => CmsAccounts::ROLES,
             'items' => User::query()->orderBy('name')->orderBy('id')->paginate(25)
-                ->through(fn (User $user): array => [$user->name, $user->email, CreateCmsUser::ROLES[$user->getAttribute('editorial_role')] ?? 'Sem acesso editorial']),
+                ->through(fn (User $user): array => [
+                    'id' => $user->id, 'name' => $user->name, 'email' => $user->email,
+                    'role' => $user->getAttribute('editorial_role'),
+                    'own' => $user->is(request()->user()),
+                ]),
         ]);
     }
 
-    public function storeUser(Request $request, CreateCmsUser $creator): RedirectResponse
+    public function storeUser(Request $request, CmsAccounts $accounts): RedirectResponse
     {
         Gate::authorize('awegee-admin');
-        $creator->create($request->all());
+        $accounts->create($request->all());
+
+        return to_route('cms.users');
+    }
+
+    public function updateUser(Request $request, User $user, CmsAccounts $accounts): RedirectResponse
+    {
+        Gate::authorize('awegee-admin');
+        $accounts->update($request->user(), $user, $request->all());
+
+        return to_route('cms.users');
+    }
+
+    public function destroyUser(Request $request, User $user, CmsAccounts $accounts): RedirectResponse
+    {
+        Gate::authorize('awegee-admin');
+        $accounts->delete($request->user(), $user);
 
         return to_route('cms.users');
     }

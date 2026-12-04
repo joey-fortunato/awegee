@@ -38,15 +38,6 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                 title="A minha conta"
                 description="Gerir o perfil e a segurança da conta."
             />
-            <Link
-                method="post"
-                as="button"
-                className="cms-control mb-6"
-                href="/logout"
-            >
-                Terminar sessão
-            </Link>
-
             <div className="flex flex-col lg:flex-row lg:space-x-12">
                 <aside className="w-full max-w-xl lg:w-48">
                     <nav

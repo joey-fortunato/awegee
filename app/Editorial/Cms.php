@@ -11,6 +11,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -84,13 +85,14 @@ class Cms
             'section' => $section,
             'title' => $title,
             'filters' => $filters,
+            'canDeleteCategories' => Gate::allows('awegee-publish'),
             'counts' => $counts,
             'entries' => $entries->orderBy('route')->paginate(20)->withQueryString()
                 ->through(fn (EditorialEntry $entry): array => [
                     'id' => $entry->id, 'title' => $entry->draft['title'], 'route' => $entry->route,
                     'kind' => $entry->kind, 'language' => $entry->language, 'published' => $entry->published_at !== null,
                     'pending' => $entry->draft_revision !== $entry->published_revision,
-                    'updated' => $entry->updated_at?->toISOString(),
+                    'updated' => $entry->updated_at?->toISOString(), 'revision' => $entry->draft_revision,
                 ]),
         ]);
     }
@@ -98,26 +100,78 @@ class Cms
     public function create(Request $request, Edition $edition): RedirectResponse
     {
         $data = $request->validate([
-            'kind' => ['required', Rule::in(['article', 'issue', 'page'])],
+            'kind' => ['required', Rule::in(['article', 'category', 'issue', 'page'])],
             'language' => ['required', Rule::in(['pt', 'en'])],
             'slug' => ['required', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', 'max:100'],
             'title' => ['required', 'string', 'max:250'],
         ]);
 
         $entry = $edition->createDraft($data['kind'], $data['language'], $data['slug'], $data['title']);
+        if ($data['kind'] === 'category' && ! $entry->wasRecentlyCreated) {
+            throw ValidationException::withMessages(['slug' => 'Já existe uma categoria com este identificador neste idioma.']);
+        }
 
         return to_route('cms.edit', $entry);
     }
 
-    public function edit(EditorialEntry $entry, Edition $edition): InertiaResponse
+    public function edit(EditorialEntry $entry, Edition $edition, Hero $hero, PublicSite $site, Categories $categories): InertiaResponse
     {
         $this->authorizeEntry($entry);
         $template = $edition->template($entry->template);
         $other = EditorialEntry::query()->where('key', $entry->key)->where('language', '!=', $entry->language)->first();
 
+        $definitions = $this->definitions($template['blocks'], $entry->kind === 'layout' ? $this->area() : null);
+        $categoryOptions = null;
+        if ($entry->kind === 'article' && str_ends_with($entry->template, ':@article')) {
+            $categoryOptions = $categories->published($entry->language);
+            $draft = $entry->draft;
+            foreach ($draft['blocks'] as &$block) {
+                if ($block['type'] === 'heading') {
+                    $block['fields']['f4'] = $categories->slug($block['fields']['f4'] ?? '');
+                }
+            }
+            unset($block);
+            $entry->draft = $draft;
+        }
+        if ($entry->kind === 'category') {
+            foreach ($definitions as &$definition) {
+                if ($definition['key'] === 'section-1') {
+                    $definition['name'] = 'Cabeçalho da categoria';
+                    $definition['fields'] = Arr::except($definition['fields'], ['f3', 'f4', 'f5']);
+                }
+            }
+            unset($definition);
+        }
+        $heroSettings = null;
+        if ($entry->key === 'home') {
+            foreach ($definitions as &$definition) {
+                if ($definition['key'] === Hero::BLOCK) {
+                    $definition['name'] = 'Destaques da homepage';
+                    $definition['fields'] = [];
+                }
+            }
+            unset($definition);
+
+            $heroSettings = [
+                'block' => Hero::BLOCK,
+                'limit' => Hero::LIMIT,
+                'articles' => $hero->articles($entry->language)->get()->map(function (EditorialEntry $article) use ($site): array {
+                    $summary = $site->summary($article);
+                    $label = $summary['title'];
+                    if (str_starts_with($label, 'Lorem ipsum') && $summary['alt'] !== '') {
+                        $label = $summary['alt'];
+                    }
+
+                    return ['id' => $article->id, 'label' => $summary['category'] === '' ? $label : $summary['category'].' · '.$label];
+                }),
+            ];
+        }
+
         return Inertia::render('cms/edit', [
             'entry' => $entry->only(['id', 'draft', 'draft_revision', 'published_revision', 'published_at', 'kind', 'route', 'language']),
-            'definitions' => $this->definitions($template['blocks'], $entry->kind === 'layout' ? $this->area() : null),
+            'definitions' => $definitions,
+            'heroSettings' => $heroSettings,
+            'categoryOptions' => $categoryOptions === null ? null : (object) $categoryOptions,
             'canPublish' => Gate::allows('awegee-publish'),
             'other' => $other?->only(['id', 'language']),
             'area' => $entry->kind === 'layout' ? $this->area() : null,
@@ -181,6 +235,19 @@ class Cms
         $workflow->archive($entry, $data['revision'], (int) $request->user()->getAuthIdentifier());
 
         return to_route('cms.edit', $entry);
+    }
+
+    public function destroyCategory(Request $request, EditorialEntry $entry): RedirectResponse
+    {
+        Gate::authorize('awegee-publish');
+        abort_unless($entry->kind === 'category', 404);
+        $data = $request->validate(['revision' => ['required', 'uuid']]);
+        $deleted = EditorialEntry::query()->whereKey($entry->id)->where('draft_revision', $data['revision'])->delete();
+        if ($deleted === 0) {
+            throw ValidationException::withMessages(['category' => 'A categoria mudou. Actualize a lista antes de eliminar.']);
+        }
+
+        return back();
     }
 
     private function authorizeEntry(EditorialEntry $entry): void
