@@ -1044,3 +1044,24 @@
         align-items: flex-start;
     }
 }
+.cms-editor-versions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.7rem;
+    margin: -0.6rem 0 1.15rem;
+    font-size: 0.85rem;
+}
+.cms-editor-versions-label {
+    color: var(--awegee-muted-ink);
+}
+.cms-editor-versions :is(a, [aria-current='page']) {
+    padding: 0.3rem 0.55rem;
+    border: 1px solid var(--awegee-rule);
+    font-weight: 750;
+}
+.cms-editor-versions [aria-current='page'] {
+    border-color: var(--awegee-ink);
+    background: var(--awegee-ink);
+    color: white;
+}

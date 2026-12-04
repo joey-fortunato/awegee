@@ -11,6 +11,7 @@ import {
     UsersRound,
 } from 'lucide-react';
 import Shell from '@/layouts/cms-layout';
+import { editorialLanguage } from '@/lib/editorial-language';
 
 type Item = {
     id: string;
@@ -79,7 +80,8 @@ function ContentList({
                 <li key={item.id}>
                     <div className="cms-overview-item">
                         <div className="cms-overview-meta">
-                            {kinds[item.kind]} · {item.language.toUpperCase()}
+                            {kinds[item.kind]} ·{' '}
+                            {editorialLanguage(item.language)}
                             {item.date && (
                                 <>
                                     {' '}

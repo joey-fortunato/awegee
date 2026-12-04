@@ -3,6 +3,7 @@ import { Plus, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import Shell from '@/layouts/cms-layout';
+import { editorialLanguage } from '@/lib/editorial-language';
 
 type Entry = {
     id: string;
@@ -297,7 +298,7 @@ export default function Index({
                         <tr>
                             <th scope="col">Título</th>
                             {showType && <th scope="col">Tipo</th>}
-                            <th scope="col">Idioma</th>
+                            <th scope="col">Versão</th>
                             <th scope="col">Estado</th>
                             <th scope="col">Última alteração</th>
                         </tr>
@@ -319,11 +320,6 @@ export default function Index({
                                         >
                                             {entry.title}
                                         </Link>
-                                        <small>
-                                            {entry.kind === 'layout'
-                                                ? 'Aplicado às páginas deste idioma'
-                                                : '/' + entry.route}
-                                        </small>
                                         <div className="cms-row-actions">
                                             <Link
                                                 href={edit}
@@ -353,8 +349,8 @@ export default function Index({
                                             {kinds[entry.kind]}
                                         </td>
                                     )}
-                                    <td data-label="Idioma">
-                                        {entry.language.toUpperCase()}
+                                    <td data-label="Versão">
+                                        {editorialLanguage(entry.language)}
                                     </td>
                                     <td data-label="Estado">
                                         <span

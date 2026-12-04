@@ -1,8 +1,9 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Shell from '@/layouts/cms-layout';
 import MediaPicker from '@/components/cms-media-picker';
+import { editorialLanguage } from '@/lib/editorial-language';
 
 type Field = { label: string; type: string; value: string; options?: string[] };
 type Definition = {
@@ -24,6 +25,7 @@ type Draft = {
     blocks: Block[];
     menu?: MenuItem[];
 };
+type DraftForm = Omit<Draft, 'menu'> & { menu: MenuItem[]; revision: string };
 type Entry = {
     id: string;
     draft: Draft;
@@ -49,21 +51,22 @@ type Props = {
     }[];
 };
 
-export default function Edit({
-    entry,
-    definitions,
-    canPublish,
-    other,
-    history,
-    area,
-}: Props) {
-    const form = useForm({
+export default function EditPage(props: Props) {
+    return <Edit key={props.entry.id} {...props} />;
+}
+
+function Edit({ entry, definitions, canPublish, other, history, area }: Props) {
+    const form = useForm<DraftForm>({
         ...entry.draft,
         menu: entry.draft.menu ?? [],
         revision: entry.draft_revision,
     });
     const [notice, setNotice] = useState('');
     const [uploading, setUploading] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [publishing, setPublishing] = useState(false);
+    const [failedDraft, setFailedDraft] = useState<DraftForm | null>(null);
+    const inFlight = useRef(false);
     const path = '/cms/conteudos/' + entry.id;
     const areaQuery = area ? '?area=' + area : '';
     const list = area
@@ -98,12 +101,27 @@ export default function Edit({
     const errors = form.errors as Record<string, string | undefined>;
     const [publishError, setPublishError] = useState('');
 
-    function save(event: FormEvent) {
-        event.preventDefault();
-        setNotice('');
+    const {
+        data: draft,
+        isDirty,
+        setData,
+        setDefaults,
+        setError,
+        clearErrors,
+    } = form;
+    const saveDraft = useCallback(() => {
+        if (!isDirty || inFlight.current || uploading || publishing) return;
+        inFlight.current = true;
+        setSaving(true);
+        setFailedDraft(null);
+        clearErrors();
         setPublishError('');
-        form.patch(path + areaQuery, {
+        const sent = draft;
+        router.patch(path + areaQuery, sent, {
+            async: true,
+            showProgress: false,
             preserveScroll: true,
+            preserveState: true,
             onSuccess: (page) => {
                 const next = page.props.entry as Entry;
                 const data = {
@@ -111,20 +129,108 @@ export default function Edit({
                     menu: next.draft.menu ?? [],
                     revision: next.draft_revision,
                 };
-                form.setDefaults(data);
-                form.setData(data);
+                setDefaults(data);
+                setData((current) =>
+                    current === sent
+                        ? data
+                        : { ...current, revision: next.draft_revision },
+                );
                 setNotice('Rascunho guardado.');
             },
+            onError: (issues) => {
+                setError(issues);
+                setFailedDraft(sent);
+                setNotice('O rascunho ainda não foi guardado.');
+            },
+            onNetworkError: () => {
+                setFailedDraft(sent);
+                setNotice(
+                    'Falha de ligação. As alterações continuam neste ecrã.',
+                );
+                return false;
+            },
+            onHttpException: () => {
+                setFailedDraft(sent);
+                setNotice(
+                    'Não foi possível guardar. As alterações continuam neste ecrã.',
+                );
+                return false;
+            },
+            onFinish: () => {
+                inFlight.current = false;
+                setSaving(false);
+            },
         });
+    }, [
+        areaQuery,
+        clearErrors,
+        draft,
+        isDirty,
+        path,
+        publishing,
+        setData,
+        setDefaults,
+        setError,
+        uploading,
+    ]);
+
+    useEffect(() => {
+        if (
+            !isDirty ||
+            saving ||
+            uploading ||
+            publishing ||
+            failedDraft === draft ||
+            errors.revision
+        )
+            return;
+        const timer = window.setTimeout(saveDraft, 1600);
+        return () => window.clearTimeout(timer);
+    }, [
+        draft,
+        errors.revision,
+        failedDraft,
+        isDirty,
+        publishing,
+        saveDraft,
+        saving,
+        uploading,
+    ]);
+
+    useEffect(() => {
+        if (!isDirty) return;
+        function warn(event: BeforeUnloadEvent) {
+            event.preventDefault();
+        }
+        window.addEventListener('beforeunload', warn);
+        const stop = router.on('before', (event) => {
+            if (event.detail.visit.method === 'get') {
+                return window.confirm(
+                    'Há alterações por guardar. Sair desta página?',
+                );
+            }
+        });
+        return () => {
+            window.removeEventListener('beforeunload', warn);
+            stop();
+        };
+    }, [isDirty]);
+
+    function save(event: FormEvent) {
+        event.preventDefault();
+        saveDraft();
     }
 
     function publish() {
+        if (isDirty || inFlight.current || publishing) return;
         setPublishError('');
+        setPublishing(true);
         router.post(
             path + '/publicar' + areaQuery,
             { revision: form.data.revision },
             {
                 preserveScroll: true,
+                onFinish: () => setPublishing(false),
                 onSuccess: () => setNotice('Revisão publicada.'),
                 onError: (result) =>
                     setPublishError(
@@ -229,6 +335,20 @@ export default function Edit({
                     <p>{entry.draft.title}</p>
                 </div>
             </div>
+            <nav
+                className="cms-editor-versions"
+                aria-label="Versões por idioma"
+            >
+                <span className="cms-editor-versions-label">Versões</span>
+                <span aria-current="page">
+                    {editorialLanguage(entry.language)}
+                </span>
+                {other && (
+                    <Link href={'/cms/conteudos/' + other.id + areaQuery}>
+                        {editorialLanguage(other.language)}
+                    </Link>
+                )}
+            </nav>
             <form onSubmit={save} className="cms-editor-grid">
                 <div className="cms-editor-content">
                     <details className="cms-panel" open>
@@ -674,14 +794,6 @@ export default function Edit({
                                     : 'Rascunho'}
                             </dd>
                         </div>
-                        <div>
-                            <dt>Idioma</dt>
-                            <dd>
-                                {entry.language === 'pt'
-                                    ? 'Português'
-                                    : 'Inglês'}
-                            </dd>
-                        </div>
                     </dl>
                     {entry.published_at && !global && (
                         <a
@@ -693,22 +805,14 @@ export default function Edit({
                             Ver publicação ↗
                         </a>
                     )}
-                    {other && (
-                        <Link
-                            className="cms-editor-link"
-                            href={'/cms/conteudos/' + other.id + areaQuery}
-                        >
-                            Editar versão {other.language.toUpperCase()} ↗
-                        </Link>
-                    )}
                     <div className="cms-publication-actions">
                         <button
                             className="cms-button"
                             disabled={
-                                form.processing || uploading || !form.isDirty
+                                saving || publishing || uploading || !isDirty
                             }
                         >
-                            Guardar rascunho
+                            Guardar agora
                         </button>
                         <a
                             className="cms-button cms-button-light"
@@ -724,8 +828,10 @@ export default function Edit({
                                 type="button"
                                 onClick={publish}
                                 disabled={
-                                    form.processing ||
-                                    form.isDirty ||
+                                    saving ||
+                                    publishing ||
+                                    uploading ||
+                                    isDirty ||
                                     entry.published_revision ===
                                         entry.draft_revision
                                 }
@@ -735,8 +841,14 @@ export default function Edit({
                         )}
                     </div>
                     <p className="cms-notice" role="status">
-                        {notice ||
-                            (form.isDirty ? 'Tem alterações por guardar.' : '')}
+                        {saving
+                            ? 'A guardar rascunho…'
+                            : isDirty &&
+                                failedDraft !== draft &&
+                                !errors.revision
+                              ? 'Alterações por guardar. Gravação automática em breve.'
+                              : notice ||
+                                'Gravação automática do rascunho activa.'}
                     </p>
                     {(publishError || errors.revision || errors.blocks) && (
                         <p className="cms-error" role="alert">
