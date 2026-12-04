@@ -106,7 +106,7 @@ class EditorialCmsTest extends TestCase
     {
         $this->seed();
         $entry = EditorialEntry::query()->where('route', '@layout/pt')->firstOrFail();
-        $this->actingAs($this->editor('publisher'));
+        $this->actingAs($this->editor('admin'));
         $this->patch(route('cms.update', $entry), [
             ...$entry->draft,
             'revision' => $entry->draft_revision,

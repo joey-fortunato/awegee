@@ -16,10 +16,34 @@ use Inertia\Response as InertiaResponse;
 
 class Cms
 {
-    public function index(): InertiaResponse
+    public function index(string $section = ''): InertiaResponse
     {
+        $entries = EditorialEntry::query()->orderBy('kind')->orderBy('route');
+        $title = match ($section) {
+            'articles' => 'Artigos', 'categories' => 'Categorias', 'authors' => 'Autores',
+            'homepage' => 'Homepage', 'pages' => 'Páginas', 'issues' => 'Newsletters',
+            'header' => 'Header e navegação', 'footer' => 'Footer', default => 'Conteúdos',
+        };
+        match ($section) {
+            'articles' => $entries->where('kind', 'article'),
+            'categories' => $entries->where('kind', 'category'),
+            'authors' => $entries->whereLike('route', 'autores/%'),
+            'homepage' => $entries->where('key', 'home'),
+            'pages' => $entries->where('kind', 'page')->where('key', '!=', 'home')->whereNotLike('route', '%autores/%'),
+            'issues' => $entries->where('kind', 'issue'),
+            'header', 'footer' => $entries->where('kind', 'layout'),
+            default => null,
+        };
+        if (in_array($section, ['header', 'footer'], true)) {
+            Gate::authorize('awegee-admin');
+        } elseif (Gate::denies('awegee-admin')) {
+            $entries->where('kind', '!=', 'layout');
+        }
+
         return Inertia::render('cms/index', [
-            'entries' => EditorialEntry::query()->orderBy('kind')->orderBy('route')->get()
+            'section' => $section,
+            'title' => $title,
+            'entries' => $entries->get()
                 ->map(fn (EditorialEntry $entry): array => [
                     'id' => $entry->id, 'title' => $entry->draft['title'], 'route' => $entry->route,
                     'kind' => $entry->kind, 'language' => $entry->language, 'published' => $entry->published_at !== null,
@@ -44,14 +68,16 @@ class Cms
 
     public function edit(EditorialEntry $entry, Edition $edition): InertiaResponse
     {
+        $this->authorizeEntry($entry);
         $template = $edition->template($entry->template);
         $other = EditorialEntry::query()->where('key', $entry->key)->where('language', '!=', $entry->language)->first();
 
         return Inertia::render('cms/edit', [
             'entry' => $entry->only(['id', 'draft', 'draft_revision', 'published_revision', 'published_at', 'kind', 'route', 'language']),
-            'definitions' => array_map(fn (array $block): array => Arr::except($block, ['markup']), $template['blocks']),
+            'definitions' => $this->definitions($template['blocks'], $entry->kind === 'layout' ? $this->area() : null),
             'canPublish' => Gate::allows('awegee-publish'),
             'other' => $other?->only(['id', 'language']),
+            'area' => $entry->kind === 'layout' ? $this->area() : null,
             'history' => DB::table('editorial_revisions')->where('entry_id', $entry->id)
                 ->leftJoin('users', 'users.id', '=', 'editorial_revisions.user_id')
                 ->latest('editorial_revisions.id')->limit(25)
@@ -61,13 +87,15 @@ class Cms
 
     public function update(Request $request, EditorialEntry $entry, Workflow $workflow): RedirectResponse
     {
+        $this->authorizeEntry($entry);
         $workflow->save($entry, $request->all(), (int) $request->user()->getAuthIdentifier());
 
-        return to_route('cms.edit', $entry)->with('status', 'Rascunho guardado.');
+        return $this->editorRedirect($entry)->with('status', 'Rascunho guardado.');
     }
 
     public function preview(EditorialEntry $entry, PublicSite $site): Response
     {
+        $this->authorizeEntry($entry);
         if ($entry->kind === 'layout') {
             $home = EditorialEntry::query()->where('key', 'home')->where('language', $entry->language)->firstOrFail();
 
@@ -80,10 +108,11 @@ class Cms
 
     public function publish(Request $request, EditorialEntry $entry, Workflow $workflow): RedirectResponse
     {
+        $this->authorizeEntry($entry);
         $data = $request->validate(['revision' => ['required', 'uuid']]);
         $workflow->publish($entry, $data['revision'], (int) $request->user()->getAuthIdentifier());
 
-        return to_route('cms.edit', $entry)->with('status', 'Revisão publicada.');
+        return $this->editorRedirect($entry)->with('status', 'Revisão publicada.');
     }
 
     public function contacts(): InertiaResponse
@@ -95,18 +124,68 @@ class Cms
 
     public function restore(Request $request, EditorialEntry $entry, Workflow $workflow): RedirectResponse
     {
+        $this->authorizeEntry($entry);
         $data = $request->validate(['revision' => ['required', 'uuid'], 'source' => ['required', 'uuid']]);
         $workflow->restore($entry, $data['revision'], $data['source'], (int) $request->user()->getAuthIdentifier());
 
-        return to_route('cms.edit', $entry);
+        return $this->editorRedirect($entry);
     }
 
     public function archive(Request $request, EditorialEntry $entry, Workflow $workflow): RedirectResponse
     {
+        $this->authorizeEntry($entry);
         $data = $request->validate(['revision' => ['required', 'uuid']]);
         $workflow->archive($entry, $data['revision'], (int) $request->user()->getAuthIdentifier());
 
         return to_route('cms.edit', $entry);
+    }
+
+    private function authorizeEntry(EditorialEntry $entry): void
+    {
+        if ($entry->kind === 'layout') {
+            Gate::authorize('awegee-admin');
+        }
+    }
+
+    /** @param list<array<string, mixed>> $blocks
+     * @return list<array<string, mixed>>
+     */
+    private function definitions(array $blocks, ?string $area): array
+    {
+        $definitions = [];
+        foreach ($blocks as $block) {
+            if ($area === 'header' && in_array($block['key'], ['global-4', 'global-5'], true)
+                || $area === 'footer' && ! in_array($block['key'], ['global-3', 'global-4', 'global-5'], true)) {
+                continue;
+            }
+            if ($area !== null && $block['key'] === 'global-3') {
+                preg_match('~<footer\b[^>]*>.*?</footer>~s', $block['markup'], $footer);
+                preg_match_all('/__AWEGEE_FIELD_(f\d+)__/', $footer[0] ?? '', $fields);
+                $keys = array_flip($fields[1]);
+                $block['fields'] = $area === 'footer' ? array_intersect_key($block['fields'], $keys) : array_diff_key($block['fields'], $keys);
+                if ($area === 'footer') {
+                    $block['name'] = 'Rodapé do menu móvel';
+                }
+            }
+            if ($area !== null && $block['fields'] === []) {
+                continue;
+            }
+            $definitions[] = Arr::except($block, ['markup']);
+        }
+
+        return $definitions;
+    }
+
+    private function area(): ?string
+    {
+        $area = request()->query('area');
+
+        return $area === 'header' || $area === 'footer' ? $area : null;
+    }
+
+    private function editorRedirect(EditorialEntry $entry): RedirectResponse
+    {
+        return to_route('cms.edit', ['entry' => $entry, 'area' => $this->area()]);
     }
 
     public function unsubscribe(NewsletterSubscriber $subscriber): RedirectResponse

@@ -20,14 +20,28 @@ const kinds: Record<string, string> = {
     page: 'Páginas',
 };
 
-export default function Index({ entries }: { entries: Entry[] }) {
+export default function Index({
+    entries,
+    title,
+    section,
+}: {
+    entries: Entry[];
+    title: string;
+    section: string;
+}) {
     const [query, setQuery] = useState('');
     const [kind, setKind] = useState('');
     const [language, setLanguage] = useState('');
+    const createKind = (
+        { articles: 'article', issues: 'issue', pages: 'page' } as Record<
+            string,
+            string
+        >
+    )[section];
     const form = useForm({
         title: '',
         slug: '',
-        kind: 'article',
+        kind: createKind || 'article',
         language: 'pt',
     });
     const visible = entries.filter(
@@ -45,76 +59,87 @@ export default function Index({ entries }: { entries: Entry[] }) {
     }
 
     return (
-        <Shell title="Conteúdos">
+        <Shell title={title}>
             <div className="cms-heading">
                 <div>
                     <p className="cms-kicker">Gestão editorial</p>
-                    <h1>Conteúdos</h1>
+                    <h1>{title}</h1>
                 </div>
             </div>
-            <details className="cms-panel">
-                <summary>Criar conteúdo</summary>
-                <form className="cms-grid cms-panel-body" onSubmit={create}>
-                    <label>
-                        Tipo
-                        <select
-                            value={form.data.kind}
-                            onChange={(e) =>
-                                form.setData('kind', e.target.value)
-                            }
-                        >
-                            <option value="article">Artigo</option>
-                            <option value="issue">Edição da newsletter</option>
-                            <option value="page">Página</option>
-                        </select>
-                    </label>
-                    <label>
-                        Idioma
-                        <select
-                            value={form.data.language}
-                            onChange={(e) =>
-                                form.setData('language', e.target.value)
-                            }
-                        >
-                            <option value="pt">Português</option>
-                            <option value="en">Inglês</option>
-                        </select>
-                    </label>
-                    <label>
-                        Título
-                        <input
-                            required
-                            value={form.data.title}
-                            onChange={(e) =>
-                                form.setData('title', e.target.value)
-                            }
-                        />
-                        {form.errors.title && (
-                            <small>{form.errors.title}</small>
+            {(!section || createKind) && (
+                <details className="cms-panel">
+                    <summary>Criar conteúdo</summary>
+                    <form className="cms-grid cms-panel-body" onSubmit={create}>
+                        {!createKind && (
+                            <label>
+                                Tipo
+                                <select
+                                    value={form.data.kind}
+                                    onChange={(e) =>
+                                        form.setData('kind', e.target.value)
+                                    }
+                                >
+                                    <option value="article">Artigo</option>
+                                    <option value="issue">
+                                        Edição da newsletter
+                                    </option>
+                                    <option value="page">Página</option>
+                                </select>
+                            </label>
                         )}
-                    </label>
-                    <label>
-                        Identificador na URL
-                        <input
-                            required
-                            pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                            placeholder="novo-artigo"
-                            value={form.data.slug}
-                            onChange={(e) =>
-                                form.setData('slug', e.target.value)
-                            }
-                        />
-                        <small>
-                            Use o mesmo identificador para ligar as versões em
-                            português e inglês.
-                        </small>
-                        {form.errors.slug && <small>{form.errors.slug}</small>}
-                    </label>
-                    <button className="cms-button" disabled={form.processing}>
-                        Criar rascunho
-                    </button>
-                </form>
-            </details>
+                        <label>
+                            Idioma
+                            <select
+                                value={form.data.language}
+                                onChange={(e) =>
+                                    form.setData('language', e.target.value)
+                                }
+                            >
+                                <option value="pt">Português</option>
+                                <option value="en">Inglês</option>
+                            </select>
+                        </label>
+                        <label>
+                            Título
+                            <input
+                                required
+                                value={form.data.title}
+                                onChange={(e) =>
+                                    form.setData('title', e.target.value)
+                                }
+                            />
+                            {form.errors.title && (
+                                <small>{form.errors.title}</small>
+                            )}
+                        </label>
+                        <label>
+                            Identificador na URL
+                            <input
+                                required
+                                pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                                placeholder="novo-artigo"
+                                value={form.data.slug}
+                                onChange={(e) =>
+                                    form.setData('slug', e.target.value)
+                                }
+                            />
+                            <small>
+                                Use o mesmo identificador para ligar as versões
+                                em português e inglês.
+                            </small>
+                            {form.errors.slug && (
+                                <small>{form.errors.slug}</small>
+                            )}
+                        </label>
+                        <button
+                            className="cms-button"
+                            disabled={form.processing}
+                        >
+                            Criar rascunho
+                        </button>
+                    </form>
+                </details>
+            )}
             <div className="cms-grid cms-filters">
                 <label>
                     Pesquisar
@@ -159,7 +184,16 @@ export default function Index({ entries }: { entries: Entry[] }) {
                                 {kinds[entry.kind]} ·{' '}
                                 {entry.language.toUpperCase()}
                             </small>
-                            <Link href={'/cms/conteudos/' + entry.id}>
+                            <Link
+                                href={
+                                    '/cms/conteudos/' +
+                                    entry.id +
+                                    (section === 'header' ||
+                                    section === 'footer'
+                                        ? '?area=' + section
+                                        : '')
+                                }
+                            >
                                 {entry.title}
                             </Link>
                             <small>

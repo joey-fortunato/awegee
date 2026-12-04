@@ -35,6 +35,7 @@ type Entry = {
     language: string;
 };
 type Props = {
+    area: 'header' | 'footer' | null;
     entry: Entry;
     definitions: Definition[];
     canPublish: boolean;
@@ -54,6 +55,7 @@ export default function Edit({
     canPublish,
     other,
     history,
+    area,
 }: Props) {
     const form = useForm({
         ...entry.draft,
@@ -63,6 +65,7 @@ export default function Edit({
     const [notice, setNotice] = useState('');
     const [uploading, setUploading] = useState(false);
     const path = '/cms/conteudos/' + entry.id;
+    const areaQuery = area ? '?area=' + area : '';
     const global = entry.kind === 'layout';
     const fields = new Map(
         definitions.map((definition) => [definition.key, definition]),
@@ -79,7 +82,7 @@ export default function Edit({
         event.preventDefault();
         setNotice('');
         setPublishError('');
-        form.patch(path, {
+        form.patch(path + areaQuery, {
             preserveScroll: true,
             onSuccess: (page) => {
                 const next = page.props.entry as Entry;
@@ -98,7 +101,7 @@ export default function Edit({
     function publish() {
         setPublishError('');
         router.post(
-            path + '/publicar',
+            path + '/publicar' + areaQuery,
             { revision: form.data.revision },
             {
                 preserveScroll: true,
@@ -197,8 +200,11 @@ export default function Edit({
 
     return (
         <Shell title={entry.draft.title}>
-            <Link className="cms-back" href="/cms">
-                ← Conteúdos
+            <Link
+                className="cms-back"
+                href={area ? '/cms/' + area : '/cms/conteudos'}
+            >
+                ← Voltar à lista
             </Link>
             <div className="cms-heading">
                 <div>
@@ -213,7 +219,7 @@ export default function Edit({
                     <h1>{entry.draft.title}</h1>
                 </div>
                 {other && (
-                    <Link href={'/cms/conteudos/' + other.id}>
+                    <Link href={'/cms/conteudos/' + other.id + areaQuery}>
                         Editar {other.language.toUpperCase()} ↗
                     </Link>
                 )}
@@ -292,7 +298,7 @@ export default function Edit({
                         )}
                     </div>
                 </details>
-                {global && (
+                {global && area !== 'footer' && (
                     <details className="cms-panel">
                         <summary>Ligações adicionais do menu</summary>
                         <div className="cms-panel-body">
@@ -699,7 +705,7 @@ export default function Edit({
                                 }
                                 onClick={() =>
                                     router.post(
-                                        path + '/restaurar',
+                                        path + '/restaurar' + areaQuery,
                                         {
                                             revision: entry.draft_revision,
                                             source: item.revision,

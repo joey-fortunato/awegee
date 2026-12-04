@@ -2,6 +2,7 @@
 
 use App\Editorial\Cms;
 use App\Editorial\MediaLibrary;
+use App\Editorial\Navigation;
 use App\Editorial\PublicSite;
 use App\Editorial\Subscriptions;
 use Illuminate\Support\Facades\Gate;
@@ -44,7 +45,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
 require __DIR__.'/settings.php';
 
 Route::prefix('cms')->name('cms.')->middleware(['auth', 'verified', 'can:awegee-edit'])->group(function () {
-    Route::get('/', [Cms::class, 'index'])->name('index');
+    Route::get('/', [Navigation::class, 'overview'])->name('index');
+    Route::get('/conteudos', [Cms::class, 'index']);
+    foreach (['artigos' => 'articles', 'categorias' => 'categories', 'autores' => 'authors', 'homepage' => 'homepage', 'paginas' => 'pages', 'newsletters' => 'issues', 'header' => 'header', 'footer' => 'footer'] as $path => $section) {
+        Route::get('/'.$path, [Cms::class, 'index'])->defaults('section', $section);
+    }
+    Route::get('/utilizadores', [Navigation::class, 'users']);
+    Route::get('/actividade', [Navigation::class, 'activity']);
+    Route::get('/configuracoes', [Navigation::class, 'settings']);
     Route::post('/conteudos', [Cms::class, 'create'])->name('create');
     Route::get('/conteudos/{entry}', [Cms::class, 'edit'])->name('edit');
     Route::patch('/conteudos/{entry}', [Cms::class, 'update'])->name('update');

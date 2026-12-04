@@ -1,0 +1,60 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\EditorialEntry;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class CmsNavigationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_admin_can_open_all_management_destinations_in_the_v8_order(): void
+    {
+        $this->seed();
+        $this->actingAs($this->account('admin'));
+        $this->get('/cms')->assertInertia(fn (Assert $page) => $page
+            ->component('cms/overview')
+            ->has('cmsNavigation', 5)
+            ->where('cmsNavigation.0.items.0.label', 'Visão geral')
+            ->where('cmsNavigation.1.items.2.label', 'Autores')
+            ->where('cmsNavigation.2.items.3.label', 'Footer')
+            ->where('cmsNavigation.3.items.0.label', 'Newsletters')
+            ->where('cmsNavigation.4.items.2.label', 'Configurações'));
+        foreach (['artigos', 'categorias', 'autores', 'media', 'homepage', 'paginas', 'header', 'footer',
+            'newsletters', 'contactos', 'utilizadores', 'actividade', 'configuracoes'] as $path) {
+            $this->get('/cms/'.$path)->assertOk();
+        }
+
+        $entry = EditorialEntry::query()->where('kind', 'layout')->firstOrFail();
+        $this->get(route('cms.edit', ['entry' => $entry, 'area' => 'footer']))->assertInertia(fn (Assert $page) => $page
+            ->where('area', 'footer')->where('definitions.0.name', 'Rodapé do menu móvel')->where('definitions.1.key', 'global-4'));
+    }
+
+    public function test_restricted_entries_are_hidden_and_the_routes_reject_direct_access(): void
+    {
+        $this->seed();
+        $this->actingAs($this->account('publisher'));
+        $this->get('/cms')->assertInertia(fn (Assert $page) => $page
+            ->has('cmsNavigation', 4)->has('cmsNavigation.2.items', 2)->has('cmsNavigation.3.items', 1));
+        foreach (['header', 'footer', 'contactos', 'utilizadores', 'actividade', 'configuracoes'] as $path) {
+            $this->get('/cms/'.$path)->assertForbidden();
+        }
+        $entry = EditorialEntry::query()->where('kind', 'layout')->firstOrFail();
+        $this->get(route('cms.edit', $entry))->assertForbidden();
+        $this->get(route('cms.preview', $entry))->assertForbidden();
+        $this->patch(route('cms.update', $entry), $entry->draft)->assertForbidden();
+        $this->post(route('cms.publish', $entry), ['revision' => $entry->draft_revision])->assertForbidden();
+    }
+
+    private function account(string $role): User
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['editorial_role' => $role])->save();
+
+        return $user;
+    }
+}
