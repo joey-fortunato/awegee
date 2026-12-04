@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\EditorialEntry;
+use App\Models\NewsletterSubscriber;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -66,6 +67,28 @@ class CmsNavigationTest extends TestCase
             ->where('counts.published', 1));
         $this->get('/cms/artigos?state=draft')->assertInertia(fn (Assert $page) => $page
             ->has('entries.data', 0)->where('counts.draft', 0));
+    }
+
+    public function test_overview_links_editorial_counts_and_scopes_recent_activity_by_role(): void
+    {
+        $this->seed();
+        NewsletterSubscriber::query()->create(['email' => 'leitora@example.test', 'language' => 'pt', 'consented_at' => now()]);
+        $article = EditorialEntry::query()->where('route', 'artigo/moda-africana-no-mundo')->firstOrFail();
+        $editor = $this->account('editor');
+        $this->actingAs($editor)->patch(route('cms.update', $article), [
+            ...$article->draft, 'title' => 'Alteração editorial do teste', 'revision' => $article->draft_revision,
+        ])->assertSessionHasNoErrors();
+
+        $this->get('/cms')->assertInertia(fn (Assert $page) => $page
+            ->where('counts.pending', 1)->where('counts.subscribers', null)
+            ->where('queue.0.title', 'Alteração editorial do teste')
+            ->where('canSeeActivity', false)->has('activity', 1));
+        $this->actingAs($this->account('publisher'))->get('/cms')->assertInertia(fn (Assert $page) => $page
+            ->where('counts.pending', 1)->where('counts.subscribers', null)->has('activity', 0));
+        $this->actingAs($this->account('admin'))->get('/cms')->assertInertia(fn (Assert $page) => $page
+            ->where('counts.subscribers', 1)->where('canSeeActivity', true)->has('activity', 1));
+        $this->get('/cms/conteudos?scope=editorial&state=pending')->assertInertia(fn (Assert $page) => $page
+            ->where('filters.scope', 'editorial')->where('entries.total', 1));
     }
 
     private function account(string $role): User

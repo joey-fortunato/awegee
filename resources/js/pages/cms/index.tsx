@@ -1,6 +1,6 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { Plus, Search, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import Shell from '@/layouts/cms-layout';
 
@@ -62,7 +62,7 @@ export default function Index({
     filters: Filters;
     counts: Record<string, number>;
 }) {
-    const path = usePage().url.split('?')[0];
+    const [path, search] = usePage().url.split('?');
     const dialog = useRef<HTMLDialogElement>(null);
     const [query, setQuery] = useState(filters.q);
     const createKind = (
@@ -87,6 +87,12 @@ export default function Index({
     });
     const showType = section === '';
     const showCreate = showType || Boolean(createKind);
+    const openNew = new URLSearchParams(search).get('novo') === '1';
+    useEffect(() => {
+        if (openNew && showCreate && dialog.current && !dialog.current.open) {
+            dialog.current.showModal();
+        }
+    }, [openNew, showCreate]);
 
     function filter(next: Partial<Filters>) {
         const values = { ...filters, ...next };

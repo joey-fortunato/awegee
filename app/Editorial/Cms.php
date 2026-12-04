@@ -46,8 +46,12 @@ class Cms
             'kind' => ['nullable', Rule::in(['article', 'category', 'issue', 'layout', 'page'])],
             'state' => ['nullable', Rule::in(['published', 'draft', 'pending'])],
             'sort' => ['nullable', Rule::in(['updated', 'title'])],
+            'scope' => ['nullable', Rule::in(['editorial'])],
         ]);
         $filters = ['q' => '', 'language' => '', 'kind' => '', 'state' => '', 'sort' => 'updated', ...array_filter($parameters)];
+        if ($section === '' && ($filters['scope'] ?? null) === 'editorial') {
+            $entries->whereIn('kind', ['article', 'issue', 'page'])->where('route', '!=', '404.html');
+        }
         if ($filters['language'] !== '') {
             $entries->where('language', $filters['language']);
         }
